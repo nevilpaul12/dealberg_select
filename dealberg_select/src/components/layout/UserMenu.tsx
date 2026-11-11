@@ -1,0 +1,133 @@
+"use client";
+
+import { ChevronDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
+import Link from "next/link";
+import { Popover } from "radix-ui";
+
+import { LoginButton } from "@/components/auth/LoginButton";
+import { initials, signOut, useSession } from "@/lib/auth";
+
+const ACCOUNT_LINKS = [
+  { href: "/account", label: "My profile", icon: UserRound },
+  { href: "/account#challenges", label: "My price challenges", icon: Sparkles },
+  { href: "/account#orders", label: "My orders", icon: Package },
+];
+
+export function UserMenu() {
+  const session = useSession();
+
+  if (!session) {
+    return (
+      <LoginButton
+        aria-label="Log in"
+        className="grid size-10 place-items-center rounded-full border border-line text-ink transition hover:border-ink/25 hover:bg-surface md:flex md:h-10 md:w-auto md:gap-2 md:px-4"
+      >
+        <UserRound className="size-4.5" />
+        <span className="hidden text-sm font-semibold md:inline">Log in</span>
+      </LoginButton>
+    );
+  }
+
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label={`Account: ${session.name}`}
+        className="flex items-center gap-2.5 rounded-full p-1 text-left transition hover:bg-surface md:pr-3"
+      >
+        <span className="grid size-9 place-items-center rounded-full bg-brand-soft font-heading text-xs font-bold text-brand">
+          {initials(session.name)}
+        </span>
+        <span className="hidden min-w-0 md:block">
+          <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{session.name}</span>
+          <span className="block text-xs leading-tight text-ink/55">My account</span>
+        </span>
+        <ChevronDown className="hidden size-4 text-ink/40 md:block" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={8}
+          className="z-50 w-64 rounded-xl border border-line bg-white p-2 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.2)] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+        >
+          <div className="px-3 py-2.5">
+            <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
+            <p className="truncate text-xs text-ink/55">{session.email}</p>
+            <p className="mt-2 inline-flex rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink/70">
+              DealBerg member
+            </p>
+          </div>
+          <div className="my-1 h-px bg-line" />
+          {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+            <Popover.Close key={href} asChild>
+              <Link
+                href={href}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
+              >
+                <Icon className="size-4 text-ink/50" /> {label}
+              </Link>
+            </Popover.Close>
+          ))}
+          <div className="my-1 h-px bg-line" />
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
+          >
+            <LogOut className="size-4 text-ink/50" /> Sign out
+          </button>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
+  const session = useSession();
+
+  if (!session) {
+    return (
+      <LoginButton
+        onClick={onNavigate}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-sm font-semibold text-white transition hover:bg-brand"
+      >
+        <UserRound className="size-4.5" /> Log in
+      </LoginButton>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-full bg-brand-soft font-heading text-xs font-bold text-brand">
+          {initials(session.name)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
+          <p className="truncate text-xs text-ink/55">{session.email}</p>
+        </div>
+      </div>
+      <div className="mt-4 space-y-1">
+        {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            className="flex items-center gap-2.5 rounded-lg px-2 py-2.5 text-sm font-medium text-ink transition hover:bg-surface"
+          >
+            <Icon className="size-4 text-ink/50" /> {label}
+          </Link>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          signOut();
+          onNavigate();
+        }}
+        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line text-sm font-semibold text-ink transition hover:bg-surface"
+      >
+        <LogOut className="size-4" /> Sign out
+      </button>
+    </div>
+  );
+}
