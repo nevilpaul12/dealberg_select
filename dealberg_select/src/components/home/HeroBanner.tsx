@@ -6,67 +6,23 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { PRODUCT_IMAGES as IMG, getProduct, productsByCategory } from "@/data/products";
-import { formatINR, unsplash } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** How long each banner stays up. */
 export const SLIDE_MS = 8000;
 
-const minPrice = (prices: number[]) => Math.min(...prices);
+/** One banner, built on the server from the catalogue (see src/app/page.tsx). */
+export type HeroSlide = {
+  category: string;
+  title: string;
+  caption: string;
+  from: number;
+  image: string | null;
+  href: string;
+};
 
-const SLIDES = [
-  {
-    category: "Electronics",
-    title: "Upgrade your tech",
-    caption: "Phones, laptops, TVs & audio",
-    from: minPrice(productsByCategory("electronics").map((p) => p.price)),
-    image: IMG.deskGadgets,
-    href: "/shop?category=electronics",
-  },
-  {
-    category: "Appliances",
-    title: "Upgrade your home",
-    caption: "Refrigerators, washing machines & kitchen appliances",
-    from: minPrice(productsByCategory("appliances").map((p) => p.price)),
-    image: IMG.washerFront,
-    href: "/shop?category=appliances",
-  },
-  {
-    category: "Fashion",
-    title: "Wear what you love",
-    caption: "Tees, hoodies, shirts & jackets",
-    from: minPrice(productsByCategory("clothing").map((p) => p.price)),
-    image: IMG.shirtsFolded,
-    href: "/shop?category=clothing",
-  },
-  {
-    category: "Home & Lifestyle",
-    title: "Everyday essentials",
-    caption: "Mugs, bottles, bags & stationery",
-    from: minPrice(productsByCategory("merchandise").map((p) => p.price)),
-    image: IMG.backpackNavy,
-    href: "/shop?category=merchandise",
-  },
-  {
-    category: "Gift sets",
-    title: "Gifting, sorted",
-    caption: "Curated gift boxes for every occasion",
-    from: getProduct("m7")?.price ?? 0,
-    image: IMG.giftBox,
-    href: "/product/m7",
-  },
-  {
-    category: "Work from home",
-    title: "Upgrade your desk",
-    caption: "Keyboards, mice & desk accessories",
-    from: minPrice(["e5", "e6"].map((id) => getProduct(id)?.price ?? Infinity)),
-    image: IMG.deskSetup,
-    href: "/shop?category=electronics",
-  },
-];
-
-export function HeroBanner() {
+export function HeroBanner({ slides: SLIDES }: { slides: HeroSlide[] }) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [userPaused, setUserPaused] = useState<boolean | null>(null);
@@ -82,9 +38,10 @@ export function HeroBanner() {
     if (paused) return;
     const id = window.setInterval(() => setIndex((i) => (i + 1) % SLIDES.length), SLIDE_MS);
     return () => window.clearInterval(id);
-  }, [paused]);
+  }, [paused, SLIDES.length]);
 
-  const slide = SLIDES[index]!;
+  const slide = SLIDES[index];
+  if (!slide) return null;
 
   return (
     <div
@@ -97,40 +54,43 @@ export function HeroBanner() {
       <section
         aria-roledescription="carousel"
         aria-label="Shop by category"
-        className="relative aspect-[4/4.4] overflow-hidden rounded-[32px] bg-ink shadow-[0_40px_80px_-32px_rgba(0,0,0,0.45)] ring-1 ring-black/5"
+        className="relative aspect-[4/4.4] overflow-hidden rounded-[32px] bg-white shadow-[0_40px_80px_-32px_rgba(0,0,0,0.45)] ring-1 ring-black/5"
       >
         {/* All images stay mounted so each change is an instant crossfade, not a fresh load. */}
         {SLIDES.map((s, i) => (
           <div
-            key={s.category}
+            key={s.href}
             className={cn(
               "absolute inset-0 transition-opacity duration-500 ease-out",
               i === index ? "opacity-100" : "opacity-0"
             )}
             aria-hidden={i !== index}
           >
-            <Image
-              src={unsplash(s.image, 1200)}
-              alt=""
-              fill
-              loading="eager"
-              fetchPriority={i === 0 ? "high" : "auto"}
-              sizes="(min-width: 1024px) 560px, 100vw"
-              className={cn(
-                "object-cover transition-transform duration-[1600ms] ease-out",
-                i === index ? "scale-105" : "scale-100"
-              )}
-            />
+            {/* Catalogue photos are product shots on white: show the whole product above the caption. */}
+            {s.image && (
+              <Image
+                src={s.image}
+                alt=""
+                fill
+                loading="eager"
+                fetchPriority={i === 0 ? "high" : "auto"}
+                sizes="(min-width: 1024px) 560px, 100vw"
+                className={cn(
+                  "object-contain px-12 pb-[46%] pt-16 transition-transform duration-[1600ms] ease-out",
+                  i === index ? "scale-105" : "scale-100"
+                )}
+              />
+            )}
           </div>
         ))}
-        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-black/30" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-ink via-ink/90 to-transparent" aria-hidden />
 
         {/* Progress + controls */}
-        <div className="absolute inset-x-5 top-5 flex items-center gap-3">
+        <div className="absolute inset-x-5 top-5 flex items-center gap-3 rounded-full bg-ink/70 py-1 pl-4 pr-1 backdrop-blur-md">
           <div className="flex flex-1 gap-1.5">
             {SLIDES.map((s, i) => (
               <button
-                key={s.category}
+                key={s.href}
                 type="button"
                 onClick={() => setIndex(i)}
                 aria-label={`Show ${s.category}`}

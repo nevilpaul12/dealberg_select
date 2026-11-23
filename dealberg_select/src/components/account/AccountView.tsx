@@ -25,20 +25,20 @@ import { useEffect, useRef, useState } from "react";
 import { LoginButton } from "@/components/auth/LoginButton";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getProduct } from "@/data/products";
-import { type SavedAddress, deleteAddress, formatAddress, useAddresses } from "@/lib/addresses";
-import { type Session, initials, signOut, useSession } from "@/lib/auth";
+import { type SavedAddress, deleteAddress, formatAddress, setDefaultAddress, useAddresses } from "@/lib/addresses";
+import { errorMessage } from "@/lib/api";
+import { type Session, initials, signOut, updateProfile, useSession, useSessionStatus } from "@/lib/auth";
 import { APPROVAL_WINDOW_MS, type PriceChallenge, siteName, useChallenges, withdrawChallenge } from "@/lib/challenges";
-import { formatDateTime, formatINR, formatTime, unsplash } from "@/lib/format";
-import { useHydrated } from "@/lib/local-store";
-import { type OrderRequest, paymentLabel, useOrders } from "@/lib/orders";
+import { formatDateTime, formatINR, formatPhone, formatTime } from "@/lib/format";
+import { type Order, ORDER_STATUS, paymentLabel, useOrders } from "@/lib/orders";
+import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 export function AccountView() {
-  const hydrated = useHydrated();
+  const status = useSessionStatus();
   const session = useSession();
 
-  if (!hydrated) {
+  if (status === "loading") {
     return (
       <div className="space-y-4 px-5 md:px-10 xl:px-16 py-10">
         <div className="h-48 animate-pulse rounded-[28px] bg-surface" />
@@ -52,7 +52,7 @@ export function AccountView() {
   }
 
   if (!session) return <SignedOut />;
-  return <Dashboard key={session.email} session={session} />;
+  return <Dashboard key={session.id} session={session} />;
 }
 
 function SignedOut() {
@@ -81,8 +81,8 @@ type SectionId = "profile" | "challenges" | "orders" | "addresses";
 
 function Dashboard({ session }: { session: Session }) {
   const challenges = useChallenges(session.email);
-  const orders = useOrders(session.email);
-  const addresses = useAddresses(session.email);
+  const orders = useOrders();
+  const addresses = useAddresses();
   const [active, setActive] = useState<SectionId>("profile");
   const pillsRef = useRef<HTMLElement>(null);
 
@@ -98,11 +98,10 @@ function Dashboard({ session }: { session: Session }) {
   }, [active]);
 
   const underReview = challenges.filter((c) => c.status === "under-review");
-  const orderValue = orders.reduce((s, o) => s + (o.total ?? o.subtotal), 0);
-  const savings = orders.reduce(
-    (s, o) => s + o.lines.reduce((t, l) => t + Math.max(0, ((getProduct(l.productId)?.mrp ?? l.unitPrice) - l.unitPrice) * l.qty), 0),
-    0
-  );
+  // Cancelled/returned orders don't count towards spend or savings.
+  const counted = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "RETURNED");
+  const orderValue = counted.reduce((s, o) => s + o.total, 0);
+  const savings = counted.reduce((s, o) => s + o.lines.reduce((t, l) => t + Math.max(0, ((l.mrp ?? l.unitPrice) - l.unitPrice) * l.qty), 0), 0);
 
   const sections: { id: SectionId; label: string; icon: typeof Package; count?: number }[] = [
     { id: "profile", label: "Profile", icon: UserRound },
@@ -266,7 +265,7 @@ function Dashboard({ session }: { session: Session }) {
                 id="addresses-title"
                 icon={MapPin}
                 title="Saved addresses"
-                description="Delivery addresses saved at checkout. Pick one next time you order."
+                description="Delivery addresses saved at checkout. Your default is pre-selected next time you order."
               />
               <AddressesPanel addresses={addresses} />
             </section>
@@ -304,6 +303,8 @@ function SectionHeader({
 }
 
 function ProfileHeader({ session }: { session: Session }) {
+  const [editing, setEditing] = useState(false);
+
   return (
     <section className="relative overflow-hidden rounded-3xl border border-line bg-white p-4 md:p-5" aria-labelledby="account-title">
       <span className="absolute inset-x-0 top-0 h-[2px] bg-brand-gradient opacity-80" aria-hidden />
@@ -318,14 +319,23 @@ function ProfileHeader({ session }: { session: Session }) {
             {session.name}
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
-            <span>DealBerg member</span>
+            <span>{session.organization ? `${session.organization.name} member` : "DealBerg team"}</span>
             <span className="inline-flex min-w-0 items-center gap-1">
               <Mail className="size-3.5 shrink-0 text-ink/35" /> <span className="truncate">{session.email}</span>
             </span>
+            {session.phone && <span>{formatPhone(session.phone)}</span>}
           </p>
         </div>
 
         <div className="flex w-full gap-2 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setEditing((e) => !e)}
+            aria-expanded={editing}
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-ink/70 transition hover:border-ink/25 hover:text-ink sm:flex-none"
+          >
+            {editing ? "Close" : "Edit profile"}
+          </button>
           <Link
             href="/shop"
             className="group inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-white transition hover:bg-brand-deep sm:flex-none"
@@ -334,14 +344,70 @@ function ProfileHeader({ session }: { session: Session }) {
           </Link>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-ink/70 transition hover:border-ink/25 hover:text-ink"
           >
             <LogOut className="size-3.5" /> Sign out
           </button>
         </div>
       </div>
+      {editing && <ProfileForm session={session} onDone={() => setEditing(false)} />}
     </section>
+  );
+}
+
+/** PATCH /api/me — name and mobile number. Email, role and organisation can't be changed here. */
+function ProfileForm({ session, onDone }: { session: Session; onDone: () => void }) {
+  const [firstName, setFirstName] = useState(session.firstName);
+  const [lastName, setLastName] = useState(session.lastName ?? "");
+  const [phone, setPhone] = useState(session.phone ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firstName.trim()) return setError("Enter your first name.");
+    setSaving(true);
+    setError(null);
+    try {
+      await updateProfile({
+        firstName: firstName.trim(),
+        ...(lastName.trim() && { lastName: lastName.trim() }),
+        ...(phone.trim() && { phone: phone.trim() }), // a saved phone can be changed, not removed
+      });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err)); // e.g. "This phone is already in use"
+      setSaving(false);
+    }
+  };
+
+  const input = "h-10 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10";
+  return (
+    <form onSubmit={save} noValidate className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-3">
+      <label className="text-xs font-medium text-ink/60">
+        First name
+        <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" className={cn(input, "mt-1")} />
+      </label>
+      <label className="text-xs font-medium text-ink/60">
+        Last name
+        <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" className={cn(input, "mt-1")} />
+      </label>
+      <label className="text-xs font-medium text-ink/60">
+        Mobile number
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" placeholder="+91 98765 43210" className={cn(input, "mt-1")} />
+      </label>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+        <button type="submit" disabled={saving} className="inline-flex h-9 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-deep disabled:opacity-60">
+          {saving ? "Saving…" : "Save changes"}
+        </button>
+        {error && (
+          <p role="alert" className="text-sm text-sale">
+            {error}
+          </p>
+        )}
+      </div>
+    </form>
   );
 }
 
@@ -373,7 +439,7 @@ function ProfileStats({
         {orderCount ? "Across all your orders" : "Your spend will show here"}
       </StatCell>
       <StatCell icon={BadgeCheck} label="Saved vs MRP" value={savings} format={formatINR} tone="success">
-        {savings ? "Including approved prices" : "Savings appear after your first order"}
+        {savings ? "Member prices vs MRP" : "Savings appear after your first order"}
       </StatCell>
       <StatCell icon={Sparkles} label="Price challenges" value={challengeTotal}>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -492,7 +558,6 @@ const FILTER_LABEL: Record<ChallengeFilter, string> = {
 };
 
 function ChallengeCard({ challenge: c }: { challenge: PriceChallenge }) {
-  const product = getProduct(c.productId);
   const withdrawn = c.status === "withdrawn";
   const approved = c.status === "approved";
   const dueBy = c.submittedAt + APPROVAL_WINDOW_MS;
@@ -512,15 +577,15 @@ function ChallengeCard({ challenge: c }: { challenge: PriceChallenge }) {
     <li className={cn("overflow-hidden rounded-3xl border bg-white", approved ? "border-success/30" : "border-line", withdrawn && "opacity-75")}>
       <div className="grid gap-5 p-5 md:grid-cols-[1fr_auto] md:p-6">
         <div className="flex min-w-0 gap-4">
-          {product && (
-            <Link href={`/product/${product.id}`} className="shrink-0">
+          {c.productImage && (
+            <Link href={`/product/${c.productId}`} className="shrink-0">
               <Image
-                src={unsplash(product.images[0], 200)}
+                src={c.productImage}
                 alt=""
                 width={88}
                 height={88}
                 loading="eager"
-                className="size-20 rounded-2xl bg-surface object-cover md:size-[88px]"
+                className="size-20 rounded-2xl bg-white object-contain p-1 ring-1 ring-line md:size-[88px]"
               />
             </Link>
           )}
@@ -538,7 +603,7 @@ function ChallengeCard({ challenge: c }: { challenge: PriceChallenge }) {
               <span className="font-mono text-[11px] text-ink/40">{c.id}</span>
             </div>
             <Link href={`/product/${c.productId}`} className="mt-2 block font-heading text-lg font-semibold tracking-tight text-ink hover:underline">
-              {product?.name ?? c.productId}
+              {c.productName ?? `Product ${c.productId}`}
             </Link>
             <p className="mt-0.5 text-sm text-ink/50">
               Qty {c.quantity}
@@ -635,7 +700,7 @@ function ChallengeCard({ challenge: c }: { challenge: PriceChallenge }) {
 
 /* ---------------- Orders ---------------- */
 
-function OrdersPanel({ orders }: { orders: OrderRequest[] }) {
+function OrdersPanel({ orders }: { orders: Order[] }) {
   if (orders.length === 0) {
     return (
       <EmptyState
@@ -649,68 +714,58 @@ function OrdersPanel({ orders }: { orders: OrderRequest[] }) {
 
   return (
     <ul className="grid gap-4 md:grid-cols-2">
-      {orders.map((o) => (
-        <li key={o.id} className="min-w-0">
-          <Link
-            href={`/orders/${o.id}`}
-            className="group flex h-full flex-col rounded-3xl border border-line bg-white p-5 transition duration-500 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-28px_rgba(0,0,0,0.3)] md:p-6"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-mono text-sm font-semibold text-ink">{o.id}</p>
-                <p className="mt-0.5 text-xs text-ink/50">{formatDateTime(o.placedAt)}</p>
+      {orders.map((o) => {
+        const status = ORDER_STATUS[o.status];
+        return (
+          <li key={o.id} className="min-w-0">
+            <Link
+              href={`/orders/${o.id}`}
+              className="group flex h-full flex-col rounded-3xl border border-line bg-white p-5 transition duration-500 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-28px_rgba(0,0,0,0.3)] md:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-sm font-semibold text-ink">{o.id}</p>
+                  <p className="mt-0.5 text-xs text-ink/50">{formatDateTime(o.placedAt)}</p>
+                </div>
+                <StatusBadge tone={status.tone} live={status.live}>
+                  {status.label}
+                </StatusBadge>
               </div>
-              <StatusBadge tone="info" live>
-                Awaiting confirmation
-              </StatusBadge>
-            </div>
 
-            <div className="mt-5 flex items-center gap-3">
-              <ThumbStack productIds={o.lines.map((l) => l.productId)} size="lg" />
-              <p className="min-w-0 flex-1 truncate text-sm text-ink/65">
-                {o.lines.map((l) => `${getProduct(l.productId)?.name ?? l.productId} × ${l.qty}`).join(", ")}
-              </p>
-            </div>
+              <div className="mt-5 flex items-center gap-3">
+                <ThumbStack images={o.lines.map((l) => l.image)} size="lg" />
+                <p className="min-w-0 flex-1 truncate text-sm text-ink/65">{o.lines.map((l) => `${l.name} × ${l.qty}`).join(", ")}</p>
+              </div>
 
-            <div className="mt-5 flex items-end justify-between gap-3 border-t border-line pt-4">
-              <div className="min-w-0 text-xs text-ink/50">
-                <span className="block truncate">{paymentLabel(o.paymentMethod)}</span>
-                {o.shippingAddress && <span className="block">To {o.shippingAddress.city}</span>}
+              <div className="mt-5 flex items-end justify-between gap-3 border-t border-line pt-4">
+                <div className="min-w-0 text-xs text-ink/50">
+                  <span className="block truncate">{paymentLabel(o.paymentMethod)}</span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="font-heading text-lg font-semibold tracking-tight text-ink">{formatINR(o.total)}</span>
+                  <span className="grid size-8 place-items-center rounded-full border border-line transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+                    <ArrowUpRight className="size-4" />
+                  </span>
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-heading text-lg font-semibold tracking-tight text-ink">{formatINR(o.total ?? o.subtotal)}</span>
-                <span className="grid size-8 place-items-center rounded-full border border-line transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
-                  <ArrowUpRight className="size-4" />
-                </span>
-              </div>
-            </div>
-          </Link>
-        </li>
-      ))}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function ThumbStack({ productIds, size = "md" }: { productIds: string[]; size?: "md" | "lg" }) {
-  const shown = productIds.slice(0, 3);
-  const extra = productIds.length - shown.length;
+function ThumbStack({ images, size = "md" }: { images: (string | null)[]; size?: "md" | "lg" }) {
+  const all = images.filter((i): i is string => !!i);
+  const shown = all.slice(0, 3);
+  const extra = images.length - shown.length;
   const dim = size === "lg" ? "size-11" : "size-9";
   return (
     <div className="flex shrink-0 -space-x-3">
-      {shown.map((id) => {
-        const p = getProduct(id);
-        return p ? (
-          <Image
-            key={id}
-            src={unsplash(p.images[0], 120)}
-            alt=""
-            width={44}
-            height={44}
-            loading="eager"
-            className={cn(dim, "rounded-full object-cover ring-2 ring-white")}
-          />
-        ) : null;
-      })}
+      {shown.map((src, i) => (
+        <Image key={i} src={src} alt="" width={44} height={44} loading="eager" className={cn(dim, "rounded-full bg-white object-contain ring-2 ring-white")} />
+      ))}
       {extra > 0 && (
         <span className={cn(dim, "grid place-items-center rounded-full bg-surface-2 text-xs font-semibold text-ink/60 ring-2 ring-white")}>
           +{extra}
@@ -723,30 +778,41 @@ function ThumbStack({ productIds, size = "md" }: { productIds: string[]; size?: 
 /* ---------------- Addresses ---------------- */
 
 function AddressesPanel({ addresses }: { addresses: SavedAddress[] }) {
+  const run = (action: Promise<unknown>) => void action.catch((err) => showToast(errorMessage(err)));
+
   return (
     <div>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {addresses.map((a, i) => (
+        {addresses.map((a) => (
           <li key={a.id} className="flex flex-col rounded-3xl border border-line bg-white p-5 transition hover:border-ink/20">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink/70 ring-1 ring-line">
                 <MapPin className="size-3" /> {a.label}
               </span>
-              {i === 0 && <span className="text-[11px] font-medium text-ink/45">Most recent</span>}
+              {a.isDefault && <span className="text-[11px] font-semibold text-brand">Default</span>}
             </div>
             <p className="mt-4 font-semibold text-ink">{a.contactName}</p>
             <p className="mt-1 text-sm leading-relaxed text-ink/60">{formatAddress(a)}</p>
-            <p className="mt-3 text-xs text-ink/45">
-              {a.phone}
-            </p>
-            <button
-              type="button"
-              onClick={() => deleteAddress(a.id)}
-              aria-label={`Delete ${a.label} address, ${a.city}`}
-              className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink/50 transition hover:bg-sale-soft hover:text-sale"
-            >
-              <Trash2 className="size-3.5" /> Remove
-            </button>
+            <p className="mt-3 text-xs text-ink/45">{formatPhone(a.phone)}</p>
+            <div className="mt-4 flex flex-wrap gap-1">
+              {!a.isDefault && (
+                <button
+                  type="button"
+                  onClick={() => run(setDefaultAddress(a.id))}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink/60 transition hover:bg-surface hover:text-ink"
+                >
+                  <BadgeCheck className="size-3.5" /> Make default
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => run(deleteAddress(a.id))}
+                aria-label={`Delete ${a.label} address, ${a.city}`}
+                className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink/50 transition hover:bg-sale-soft hover:text-sale"
+              >
+                <Trash2 className="size-3.5" /> Remove
+              </button>
+            </div>
           </li>
         ))}
         <li>

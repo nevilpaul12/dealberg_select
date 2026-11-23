@@ -53,7 +53,7 @@ export function UserMenu() {
             <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
             <p className="truncate text-xs text-ink/55">{session.email}</p>
             <p className="mt-2 inline-flex rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink/70">
-              DealBerg member
+              {session.organization ? `${session.organization.name} member` : "DealBerg member"}
             </p>
           </div>
           <div className="my-1 h-px bg-line" />
@@ -70,7 +70,7 @@ export function UserMenu() {
           <div className="my-1 h-px bg-line" />
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
           >
             <LogOut className="size-4 text-ink/50" /> Sign out
@@ -121,7 +121,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
       <button
         type="button"
         onClick={() => {
-          signOut();
+          void signOut();
           onNavigate();
         }}
         className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line text-sm font-semibold text-ink transition hover:bg-surface"

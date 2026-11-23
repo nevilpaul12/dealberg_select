@@ -28,3 +28,9 @@ const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digi
 
 export const formatDateTime = (ms: number) => dateTime.format(ms);
 export const formatTime = (ms: number) => time.format(ms);
+
+/** "+919876543210" → "+91 98765 43210" (anything else is returned as-is). */
+export function formatPhone(phone: string | null | undefined) {
+  const m = phone?.replace(/[\s-]/g, "").match(/^(?:\+91)?([6-9]\d{4})(\d{5})$/);
+  return m ? `+91 ${m[1]} ${m[2]}` : (phone ?? "");
+}

@@ -1,21 +1,19 @@
 "use client";
 
-import { useSession } from "@/lib/auth";
-import { useHydrated } from "@/lib/local-store";
+import { useSessionStatus } from "@/lib/auth";
 
 /**
- * Renders `member` for signed-in users and `guest` otherwise. Until the session is known
- * (it lives in the browser), the guest version holds the space invisibly so nothing jumps.
+ * Renders `member` for signed-in users and `guest` otherwise. Until the server has answered
+ * "who is this?" (GET /api/me), the guest version holds the space invisibly so nothing jumps.
  */
 export function SessionSwitch({ guest, member }: { guest: React.ReactNode; member: React.ReactNode }) {
-  const hydrated = useHydrated();
-  const session = useSession();
-  if (!hydrated) {
+  const status = useSessionStatus();
+  if (status === "loading") {
     return (
       <div className="invisible" aria-hidden>
         {guest}
       </div>
     );
   }
-  return <>{session ? member : guest}</>;
+  return <>{status === "authenticated" ? member : guest}</>;
 }

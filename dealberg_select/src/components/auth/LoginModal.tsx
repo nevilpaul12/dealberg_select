@@ -7,26 +7,25 @@ import { useEffect, useState } from "react";
 import { FieldError, fieldClass, labelClass, primaryButtonClass } from "@/components/ui/form-styles";
 import { OTP_LENGTH, OtpInput } from "@/components/auth/OtpInput";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DEMO_OTP, demoUsers } from "@/data/users";
+import { demoUsers } from "@/data/users";
+import { type ApiOtpRequest, errorMessage } from "@/lib/api";
 import {
-  type Account,
-  createAccount,
-  findAccount,
   initials,
   isValidEmail,
   maskEmail,
   normalizeEmail,
-  signIn,
+  requestLoginCode,
+  type Session,
   signOut,
   useSession,
-  verifyOtp,
+  verifyLoginCode,
 } from "@/lib/auth";
 import { closeLogin, useLoginModal } from "@/lib/login-modal";
 import { unsplash } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SAVINGS_IMAGE = "1607083206869-4c7672e72a8a"; // "SALE" shopping bags and "50%" on a dark backdrop
-const RESEND_SECONDS = 30;
+const RESEND_SECONDS = 60; // matches the server's resend cooldown
 
 export function LoginModal() {
   const { open, session } = useLoginModal();
@@ -118,9 +117,9 @@ function SavingsPanel() {
 
 type Step =
   | { name: "email" }
-  | { name: "otp"; email: string; account?: Account }
-  | { name: "profile"; email: string }
-  | { name: "done"; account: Account; isNew: boolean };
+  | { name: "profile"; email: string; devCode?: string }
+  | { name: "otp"; email: string; isNew: boolean; devCode?: string; firstName?: string; lastName?: string }
+  | { name: "done"; session: Session; isNew: boolean };
 
 function LoginFlow() {
   const session = useSession();
@@ -150,7 +149,7 @@ function LoginFlow() {
           </button>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="h-11 rounded-full border border-line px-6 text-sm font-semibold text-ink transition hover:bg-surface"
           >
             Sign out
@@ -160,77 +159,86 @@ function LoginFlow() {
     );
   }
 
-  const finish = (account: Account, isNew: boolean) => {
-    signIn({ email: account.email, name: account.name });
-    setStep({ name: "done", account, isNew });
-  };
-
   switch (step.name) {
     case "email":
       return (
         <EmailStep
           email={email}
           onEmailChange={setEmail}
-          onContinue={(value) => setStep({ name: "otp", email: normalizeEmail(value), account: findAccount(value) })}
+          onCodeSent={(res) =>
+            setStep(res.isNewUser ? { name: "profile", email: res.email, devCode: res.devCode } : { name: "otp", email: res.email, isNew: false, devCode: res.devCode })
+          }
+        />
+      );
+    case "profile":
+      return (
+        <ProfileStep
+          email={step.email}
+          onBack={() => setStep({ name: "email" })}
+          onDone={(firstName, lastName) => setStep({ name: "otp", email: step.email, isNew: true, devCode: step.devCode, firstName, lastName })}
         />
       );
     case "otp":
       return (
         <OtpStep
-          email={step.email}
-          isNew={!step.account}
+          step={step}
           onBack={() => setStep({ name: "email" })}
-          onVerified={() => (step.account ? finish(step.account, false) : setStep({ name: "profile", email: step.email }))}
+          onVerified={(s) => setStep({ name: "done", session: s, isNew: step.isNew })}
         />
       );
-    case "profile":
-      return <ProfileStep email={step.email} onDone={(name) => finish(createAccount(step.email, name), true)} />;
     case "done":
-      return <DoneStep account={step.account} isNew={step.isNew} />;
+      return <DoneStep name={step.session.name} isNew={step.isNew} />;
   }
 }
 
 function EmailStep({
   email,
   onEmailChange,
-  onContinue,
+  onCodeSent,
 }: {
   email: string;
   onEmailChange: (v: string) => void;
-  onContinue: (email: string) => void;
+  onCodeSent: (res: ApiOtpRequest) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  const submit = (value: string) => {
+  const submit = async (value: string) => {
     if (!isValidEmail(value)) return setError("Enter a valid email address.");
-    // Prototype: simulate sending the OTP.
     setSending(true);
-    window.setTimeout(() => onContinue(value), 500);
+    try {
+      // The server checks your organisation is a DealBerg partner, then emails a code.
+      onCodeSent(await requestLoginCode(normalizeEmail(value)));
+    } catch (err) {
+      setError(errorMessage(err));
+      setSending(false);
+    }
   };
 
   const pick = (value: string) => {
     onEmailChange(value);
     setError(null);
-    submit(value);
+    void submit(value);
   };
 
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Sign in or create account</p>
       <DialogTitle className="mt-2 text-2xl md:text-[26px]">Welcome to DealBerg Select</DialogTitle>
-      <DialogDescription>Enter your email and we&apos;ll send you a 4-digit code. New here? We&apos;ll set up your account.</DialogDescription>
+      <DialogDescription>
+        Enter your work email and we&apos;ll send you a {OTP_LENGTH}-digit code. New here? We&apos;ll set up your account.
+      </DialogDescription>
 
       <form
         noValidate
         className="mt-6"
         onSubmit={(e) => {
           e.preventDefault();
-          submit(email);
+          void submit(email);
         }}
       >
         <label htmlFor="login-email" className={labelClass}>
-          Email
+          Work email
         </label>
         <input
           id="login-email"
@@ -241,7 +249,7 @@ function EmailStep({
             onEmailChange(e.target.value);
             setError(null);
           }}
-          placeholder="you@example.com"
+          placeholder="you@company.com"
           aria-invalid={!!error}
           aria-describedby={error ? "login-email-error" : undefined}
           disabled={sending}
@@ -261,48 +269,48 @@ function EmailStep({
         </button>
       </form>
 
-      {/* Prototype helper: demo shopper accounts. Remove once real auth is wired up. */}
-      <section className="mt-6 rounded-xl border border-dashed border-line p-4" aria-labelledby="demo-accounts">
-        <div className="flex items-baseline justify-between gap-3">
+      {process.env.NODE_ENV === "development" && (
+        // Dev helper: seeded accounts (prisma/seed.ts). Hidden in production builds.
+        <section className="mt-6 rounded-xl border border-dashed border-line p-4" aria-labelledby="demo-accounts">
           <h3 id="demo-accounts" className="text-sm font-semibold text-ink">
             Demo accounts
           </h3>
-          <p className="text-xs text-ink/55">
-            OTP <code className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">{DEMO_OTP}</code>
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {demoUsers.map((u) => (
+              <li key={u.email}>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => pick(u.email)}
+                  title={u.email}
+                  className="rounded-full bg-surface px-2.5 py-1 text-xs text-ink/80 transition hover:bg-brand-soft hover:text-brand disabled:opacity-50"
+                >
+                  {u.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-ink/50">
+            Any email at a partner domain (ibm.com, google.com, cisco.com, wipro.com, infosys.com) can create an account. In
+            development the code is shown on the next step and printed in the server terminal.
           </p>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {demoUsers.map((u) => (
-            <li key={u.email}>
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => pick(u.email)}
-                title={u.email}
-                className="rounded-full bg-surface px-2.5 py-1 text-xs text-ink/80 transition hover:bg-brand-soft hover:text-brand disabled:opacity-50"
-              >
-                {u.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-ink/50">Or enter any email to try creating a new account.</p>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
 
 function OtpStep({
-  email,
-  isNew,
+  step,
   onBack,
   onVerified,
 }: {
-  email: string;
-  isNew: boolean;
+  step: Extract<Step, { name: "otp" }>;
   onBack: () => void;
-  onVerified: () => void;
+  onVerified: (session: Session) => void;
 }) {
+  const { email, isNew, firstName, lastName } = step;
+  const [devCode, setDevCode] = useState(step.devCode);
   const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
   const [error, setError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -315,19 +323,29 @@ function OtpStep({
     return () => window.clearInterval(id);
   }, []);
 
-  const verify = (code: string) => {
-    if (code.length < OTP_LENGTH) return setError("Enter all 4 digits.");
+  const verify = async (code: string) => {
+    if (code.length < OTP_LENGTH) return setError(`Enter all ${OTP_LENGTH} digits.`);
     setVerifying(true);
-    window.setTimeout(() => {
-      if (verifyOtp(code)) {
-        onVerified();
-      } else {
-        setVerifying(false);
-        setError("Incorrect code. Please try again.");
-        setDigits(Array(OTP_LENGTH).fill(""));
-        setAttempt((a) => a + 1); // remount the boxes so focus returns to the first one
-      }
-    }, 450);
+    try {
+      onVerified(await verifyLoginCode({ email, code, firstName, lastName }));
+    } catch (err) {
+      setVerifying(false);
+      setError(errorMessage(err)); // "Incorrect code", attempts left, expired…
+      setDigits(Array(OTP_LENGTH).fill(""));
+      setAttempt((a) => a + 1); // remount the boxes so focus returns to the first one
+    }
+  };
+
+  const resend = async () => {
+    setError(null);
+    try {
+      const res = await requestLoginCode(email);
+      setDevCode(res.devCode);
+      setSecondsLeft(RESEND_SECONDS);
+      setResent(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
   };
 
   return (
@@ -342,10 +360,13 @@ function OtpStep({
 
       <DialogTitle className="mt-4 text-2xl md:text-[26px]">Enter verification code</DialogTitle>
       <DialogDescription>
-        We sent a 4-digit code to <span className="font-semibold text-ink">{maskEmail(email)}</span>
+        We sent a {OTP_LENGTH}-digit code to <span className="font-semibold text-ink">{maskEmail(email)}</span>. It expires in 10
+        minutes.
       </DialogDescription>
       {isNew && (
-        <p className="mt-3 inline-flex rounded-full bg-surface px-3 py-1 text-xs font-medium text-ink/70">New account — welcome!</p>
+        <p className="mt-3 inline-flex rounded-full bg-surface px-3 py-1 text-xs font-medium text-ink/70">
+          Creating your account{firstName ? `, ${firstName}` : ""} — welcome!
+        </p>
       )}
 
       <form
@@ -353,7 +374,7 @@ function OtpStep({
         className="mt-7"
         onSubmit={(e) => {
           e.preventDefault();
-          verify(digits.join(""));
+          void verify(digits.join(""));
         }}
       >
         <OtpInput
@@ -363,16 +384,18 @@ function OtpStep({
             setDigits(d);
             setError(null);
           }}
-          onComplete={verify}
+          onComplete={(code) => void verify(code)}
           invalid={!!error}
           disabled={verifying}
           describedBy={error ? "otp-error" : "otp-hint"}
         />
         <FieldError id="otp-error">{error}</FieldError>
 
-        <p id="otp-hint" className="mt-4 text-xs text-ink/55">
-          Demo code: <code className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">{DEMO_OTP}</code>
-        </p>
+        {devCode && (
+          <p id="otp-hint" className="mt-4 text-xs text-ink/55">
+            Dev code: <code className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">{devCode}</code>
+          </p>
+        )}
 
         <button type="submit" disabled={verifying} className={cn(primaryButtonClass, "mt-6")}>
           {verifying ? (
@@ -389,20 +412,15 @@ function OtpStep({
         {secondsLeft > 0 ? (
           <>
             {resent ? "Code resent. " : "Didn’t get the code? "}Resend in{" "}
-            <span className="font-semibold tabular-nums text-ink">0:{String(secondsLeft).padStart(2, "0")}</span>
+            <span className="font-semibold tabular-nums text-ink">
+              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+            </span>
           </>
         ) : (
           <>
             Didn&apos;t get the code?{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setSecondsLeft(RESEND_SECONDS);
-                setResent(true);
-              }}
-              className="font-semibold text-brand hover:underline"
-            >
-              Resend OTP
+            <button type="button" onClick={() => void resend()} className="font-semibold text-brand hover:underline">
+              Resend code
             </button>
           </>
         )}
@@ -411,7 +429,7 @@ function OtpStep({
   );
 }
 
-function ProfileStep({ email, onDone }: { email: string; onDone: (name: string) => void }) {
+function ProfileStep({ email, onBack, onDone }: { email: string; onBack: () => void; onDone: (firstName: string, lastName?: string) => void }) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -420,16 +438,25 @@ function ProfileStep({ email, onDone }: { email: string; onDone: (name: string) 
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        const [first = "", ...rest] = name.trim().split(/\s+/);
         if (name.trim().length < 2) return setError("Enter your name.");
-        onDone(name);
+        onDone(first.slice(0, 50), rest.join(" ").slice(0, 50) || undefined);
       }}
     >
-      <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
+      <button
+        type="button"
+        onClick={onBack}
+        className="-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-ink/60 transition hover:bg-surface hover:text-ink"
+      >
+        <ArrowLeft className="size-4" /> Change email
+      </button>
+      <span className="mt-4 grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
         <UserRound className="size-5.5" />
       </span>
       <DialogTitle className="mt-5 text-2xl">What should we call you?</DialogTitle>
       <DialogDescription>
-        Creating your account for <span className="font-semibold text-ink">{email}</span>.
+        Creating your account for <span className="font-semibold text-ink">{email}</span>. We&apos;ve emailed you a code — you&apos;ll
+        enter it next.
       </DialogDescription>
       <label htmlFor="signup-name" className={cn(labelClass, "mt-6")}>
         Full name
@@ -450,13 +477,13 @@ function ProfileStep({ email, onDone }: { email: string; onDone: (name: string) 
       />
       <FieldError id="signup-name-error">{error}</FieldError>
       <button type="submit" className={cn(primaryButtonClass, "mt-5")}>
-        Create account <ArrowRight className="size-4" />
+        Continue <ArrowRight className="size-4" />
       </button>
     </form>
   );
 }
 
-function DoneStep({ account, isNew }: { account: Account; isNew: boolean }) {
+function DoneStep({ name, isNew }: { name: string; isNew: boolean }) {
   useEffect(() => {
     const id = window.setTimeout(closeLogin, 1200);
     return () => window.clearTimeout(id);
@@ -466,7 +493,7 @@ function DoneStep({ account, isNew }: { account: Account; isNew: boolean }) {
     <div className="flex min-h-72 flex-col items-center justify-center text-center" aria-live="polite">
       <CheckCircle2 className="size-12 text-success" />
       <DialogTitle className="mt-4 text-2xl">
-        {isNew ? "Welcome" : "Welcome back"}, {account.name.split(" ")[0]}
+        {isNew ? "Welcome" : "Welcome back"}, {name.split(" ")[0]}
       </DialogTitle>
       <DialogDescription>{isNew ? "Your account is ready. Happy shopping!" : "You're signed in."}</DialogDescription>
     </div>

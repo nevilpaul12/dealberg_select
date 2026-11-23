@@ -3,10 +3,10 @@
 import { ArrowRight, PlayCircle } from "lucide-react";
 
 import { MemberPricingNote } from "@/components/MemberPricingNote";
-import { HeroBanner } from "@/components/home/HeroBanner";
+import { HeroBanner, type HeroSlide } from "@/components/home/HeroBanner";
 import { openTour } from "@/lib/tour";
 
-export function Hero() {
+export function Hero({ slides }: { slides: HeroSlide[] }) {
   return (
     <section className="relative overflow-hidden">
       <div className="bg-dot-grid pointer-events-none absolute inset-0" aria-hidden />
@@ -75,7 +75,7 @@ export function Hero() {
           </dl>
         </div>
 
-        <HeroBanner />
+        <HeroBanner slides={slides} />
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Check, CreditCard, Loader2, Lock, MapPin, Plus, Smartphone, Truck, Wallet } from "lucide-react";
+import { AlertTriangle, Banknote, Check, CreditCard, Loader2, Lock, MapPin, Plus, Smartphone, Truck, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,15 +11,16 @@ import { LoginButton } from "@/components/auth/LoginButton";
 import { CheckoutSteps } from "@/components/cart/CartView";
 import { OrderSummary } from "@/components/cart/OrderSummary";
 import { AddressForm, type AddressErrors, validateAddress } from "@/components/checkout/AddressForm";
-import { type Address, emptyAddress, formatAddress, saveAddress, useAddresses } from "@/lib/addresses";
-import { useSession } from "@/lib/auth";
-import { clearCart, useCart } from "@/lib/cart";
-import { summarize } from "@/lib/cart-summary";
-import { useApprovedPrices } from "@/lib/challenges";
-import { formatINR, unsplash } from "@/lib/format";
-import { useHydrated } from "@/lib/local-store";
+import { type Address, deleteAddress, emptyAddress, formatAddress, saveAddress, useAddresses } from "@/lib/addresses";
+import { errorMessage } from "@/lib/api";
+import { useSession, useSessionStatus } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
+import { type ProductSnapshot, summarize } from "@/lib/cart-summary";
+import { formatINR, formatPhone } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, placeOrder } from "@/lib/orders";
 import { cn } from "@/lib/utils";
+
+type BuyNow = { product: ProductSnapshot; qty: number };
 
 const QUICK_INSTRUCTIONS = [
   "Call before delivery",
@@ -31,11 +32,11 @@ const QUICK_INSTRUCTIONS = [
 
 const PAYMENT_ICONS: Record<PaymentMethod, typeof Wallet> = { upi: Smartphone, card: CreditCard, cod: Banknote };
 
-export function CheckoutView({ buyNow }: { buyNow?: { productId: string; qty: number } }) {
-  const hydrated = useHydrated();
+export function CheckoutView({ buyNow }: { buyNow?: BuyNow }) {
+  const status = useSessionStatus();
   const session = useSession();
 
-  if (!hydrated) {
+  if (status === "loading") {
     return (
       <div className="px-5 md:px-10 xl:px-16 py-8 md:py-12">
         <div className="h-96 animate-pulse rounded-2xl bg-surface" />
@@ -64,25 +65,37 @@ export function CheckoutView({ buyNow }: { buyNow?: { productId: string; qty: nu
 
 type SessionInfo = NonNullable<ReturnType<typeof useSession>>;
 
-function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: number }; session: SessionInfo }) {
+function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionInfo }) {
   const router = useRouter();
-  const cartLines = useCart();
-  const saved = useAddresses(session.email);
-  const entries = buyNow ? [buyNow] : cartLines;
-  const approved = useApprovedPrices();
-  const summary = summarize(entries, approved);
+  const cart = useCart();
+  const saved = useAddresses();
+  // "Buy now" is priced locally for display; the server re-prices everything when the order is placed.
+  const summary = buyNow ? summarize([buyNow]) : cart.summary;
 
-  const [selected, setSelected] = useState<string>(() => saved[0]?.id ?? "new");
-  const [shipping, setShipping] = useState<Address>(() => emptyAddress(session.name));
+  // null = "not chosen yet": default to the saved default address once addresses have loaded.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const selected = chosen ?? saved[0]?.id ?? "new";
+  const setSelected = setChosen;
+  const [shipping, setShipping] = useState<Address>(() => ({ ...emptyAddress(session.name), phone: session.phone ?? "" }));
   const [payment, setPayment] = useState<PaymentMethod>("upi");
   const [quick, setQuick] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [remember, setRemember] = useState(true);
   const [shippingErrors, setShippingErrors] = useState<AddressErrors>({});
   const [placing, setPlacing] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const savedChoice = saved.find((a) => a.id === selected);
   const useNew = !savedChoice;
+  const blocked = !buyNow && !cart.canCheckout;
+
+  if (!buyNow && !cart.ready) {
+    return (
+      <div className="px-5 md:px-10 xl:px-16 py-8 md:py-12">
+        <div className="h-96 animate-pulse rounded-2xl bg-surface" />
+      </div>
+    );
+  }
 
   if (summary.lines.length === 0 && !placing) {
     return (
@@ -96,9 +109,10 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
     );
   }
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (placing) return;
+    if (placing || blocked) return;
+
     const shipErr = useNew ? validateAddress(shipping) : {};
     setShippingErrors(shipErr);
     if (Object.keys(shipErr).length) {
@@ -106,25 +120,25 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
       return;
     }
 
-    const shippingAddress: Address = savedChoice ?? shipping;
     setPlacing(true);
-    window.setTimeout(() => {
-      if (useNew && remember) saveAddress(session.email, shipping);
-      const order = placeOrder({
-        userEmail: session.email,
-        lines: summary.lines.map((l) => ({ productId: l.product.id, qty: l.qty, unitPrice: l.unitPrice })),
-        subtotal: summary.subtotal,
-        delivery: summary.delivery,
-        total: summary.total,
-        shippingAddress,
-        billingAddress: shippingAddress,
-        billingSameAsShipping: true,
+    setSubmitError(null);
+    try {
+      // An order points at a saved address row, so a new address is saved first.
+      const address = savedChoice ?? (await saveAddress(shipping));
+      const order = await placeOrder({
+        shippingAddressId: address.id,
         paymentMethod: payment,
         notes: [...quick, notes.trim()].filter(Boolean).join(". ") || undefined,
+        buyNow: buyNow && { productId: buyNow.product.id, qty: buyNow.qty },
       });
+      // "Don't save": drop it from the address book. The server keeps the row for this order.
+      if (useNew && !remember) void deleteAddress(address.id).catch(() => {});
       router.push(`/orders/${order.id}`);
-      if (!buyNow) clearCart();
-    }, 900);
+    } catch (err) {
+      setPlacing(false);
+      setSubmitError(errorMessage(err)); // e.g. "Some items in your cart need attention"
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   return (
@@ -135,6 +149,20 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
         Signed in as <span className="font-semibold text-ink">{session.name}</span>
         {buyNow && " · Buying this item now, your cart is unchanged"}
       </p>
+
+      {(submitError || blocked) && (
+        <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl bg-sale-soft px-5 py-4 text-sm text-sale">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            {submitError ?? "Some items in your cart changed since you added them."}{" "}
+            {!buyNow && (
+              <Link href="/cart" className="font-semibold underline">
+                Review your cart
+              </Link>
+            )}
+          </p>
+        </div>
+      )}
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
         <div className="min-w-0 space-y-6">
@@ -164,7 +192,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
                     </span>
                     <span className="mt-2 block font-semibold text-ink">{a.contactName}</span>
                     <span className="mt-0.5 block text-ink/65">{formatAddress(a)}</span>
-                    <span className="mt-1 block text-xs text-ink/50">{a.phone}</span>
+                    <span className="mt-1 block text-xs text-ink/50">{formatPhone(a.phone)}</span>
                   </button>
                 ))}
                 <button
@@ -286,7 +314,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
             <div className="flex items-center justify-between">
               <h2 className="font-heading text-base font-bold text-ink">Items ({summary.lines.length})</h2>
               <Link
-                href={buyNow ? `/product/${buyNow.productId}` : "/cart"}
+                href={buyNow ? `/product/${buyNow.product.id}` : "/cart"}
                 className="text-xs font-semibold text-brand hover:underline"
               >
                 {buyNow ? "Change quantity" : "Edit cart"}
@@ -294,20 +322,17 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
             </div>
             <ul className="mt-4 max-h-72 space-y-3 overflow-y-auto">
               {summary.lines.map((l) => (
-                <li key={l.product.id} className="flex items-center gap-3">
-                  <Image
-                    src={unsplash(l.product.images[0], 160)}
-                    alt=""
-                    width={48}
-                    height={48}
-                    loading="eager"
-                    className="size-12 shrink-0 rounded-lg bg-surface object-cover"
-                  />
+                <li key={l.key} className="flex items-center gap-3">
+                  {l.image ? (
+                    <Image src={l.image} alt="" width={48} height={48} loading="eager" className="size-12 shrink-0 rounded-lg bg-surface object-cover" />
+                  ) : (
+                    <span className="size-12 shrink-0 rounded-lg bg-surface" />
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{l.product.name}</p>
+                    <p className="truncate text-sm font-medium text-ink">{l.name}</p>
                     <p className="text-xs text-ink/55">
                       {l.qty} × {formatINR(l.unitPrice)}
-                      {l.unitPrice < l.listPrice && <span className="ml-1 font-medium text-success">· approved price</span>}
+                      {l.issue && <span className="ml-1 font-medium text-sale">· {l.issue === "INSUFFICIENT_STOCK" ? "not enough stock" : "unavailable"}</span>}
                     </p>
                   </div>
                   <p className="text-sm font-semibold text-ink">{formatINR(l.lineTotal)}</p>
@@ -317,9 +342,9 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
           </div>
 
           <OrderSummary summary={summary} title="Payment summary">
-            <PlaceOrderButton placing={placing} total={summary.total} />
+            <PlaceOrderButton placing={placing} disabled={blocked} total={summary.total} />
             <p className="mt-3 text-center text-[11px] leading-relaxed text-ink/50">
-              By placing this order you agree to DealBerg&apos;s terms of sale. Stock is confirmed before invoicing.
+              By placing this order you agree to DealBerg&apos;s terms of sale. Prices and stock are confirmed when you place the order.
             </p>
           </OrderSummary>
         </div>
@@ -333,7 +358,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
             <p className="font-heading text-lg font-bold text-ink">{formatINR(summary.total)}</p>
           </div>
           <div className="flex-1">
-            <PlaceOrderButton placing={placing} total={summary.total} compact />
+            <PlaceOrderButton placing={placing} disabled={blocked} total={summary.total} compact />
           </div>
         </div>
       </div>
@@ -341,11 +366,11 @@ function CheckoutForm({ buyNow, session }: { buyNow?: { productId: string; qty: 
   );
 }
 
-function PlaceOrderButton({ placing, total, compact }: { placing: boolean; total: number; compact?: boolean }) {
+function PlaceOrderButton({ placing, disabled, total, compact }: { placing: boolean; disabled?: boolean; total: number; compact?: boolean }) {
   return (
     <button
       type="submit"
-      disabled={placing}
+      disabled={placing || disabled}
       className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-wait disabled:opacity-70"
     >
       {placing ? (

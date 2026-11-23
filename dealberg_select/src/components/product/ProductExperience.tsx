@@ -6,124 +6,109 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { BrandLogo } from "@/components/BrandLogo";
 import { MemberPriceTag } from "@/components/MemberPricingNote";
 import { PriceChallenge } from "@/components/product/PriceChallenge";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { getBrand } from "@/data/brands";
-import type { ProductDetails } from "@/data/product-details";
-import { CATEGORY_LABEL } from "@/data/products";
-import { useSession } from "@/lib/auth";
 import { addToCart } from "@/lib/cart";
-import { useApprovedPrices } from "@/lib/challenges";
-import { discountPercent, formatINR, unsplash } from "@/lib/format";
-import { MAX_QTY, clampQty, unitPrice } from "@/lib/pricing";
+import { discountPercent, formatINR } from "@/lib/format";
+import { MAX_QTY, clampQty } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
-import type { Product, ProductBadge } from "@/types";
+import type { ProductBadge, ProductDetail } from "@/types";
 
 const badgeTone: Record<ProductBadge, string> = {
-  BESTSELLER: "bg-gold-soft text-gold",
   NEW: "bg-brand-soft text-brand",
   "LIMITED STOCK": "bg-sale-soft text-sale",
 };
 
-export function ProductExperience({ product, details }: { product: Product; details: ProductDetails }) {
+export function ProductExperience({ product }: { product: ProductDetail }) {
   const [qty, setQty] = useState(1);
-
   return (
     <>
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
         <Gallery product={product} />
-        <PurchasePanel product={product} details={details} qty={qty} onQtyChange={setQty} />
+        <PurchasePanel product={product} qty={qty} onQtyChange={setQty} />
       </div>
       <PriceChallenge product={product} qty={qty} />
     </>
   );
 }
 
-function Gallery({ product }: { product: Product }) {
+function Gallery({ product }: { product: ProductDetail }) {
   const [active, setActive] = useState(0);
+  // Skip any image that fails to load (a few catalogue files are missing on S3).
+  const [broken, setBroken] = useState<string[]>([]);
+  const images = product.images.filter((img) => !broken.includes(img));
+  const markBroken = (img: string) => {
+    setBroken((b) => [...b, img]);
+    setActive(0);
+  };
 
   return (
     <div className="lg:sticky lg:top-24 lg:self-start">
-      <div className="relative aspect-square overflow-hidden rounded-3xl bg-surface">
-        {product.images.map((img, i) => (
+      <div className="relative aspect-square overflow-hidden rounded-3xl bg-white ring-1 ring-line">
+        {images.map((img, i) => (
           <Image
             key={img}
-            src={unsplash(img, 1200)}
+            src={img}
             alt={i === 0 ? product.name : `${product.name}, alternate view`}
             fill
             sizes="(min-width: 1024px) 45vw, 100vw"
             loading={i === 0 ? "eager" : "lazy"}
             fetchPriority={i === 0 ? "high" : "auto"}
-            className={cn("object-cover transition duration-500", i === active ? "opacity-100" : "opacity-0")}
+            onError={() => markBroken(img)}
+            className={cn("object-contain p-6 transition duration-500", i === active ? "opacity-100" : "opacity-0")}
           />
         ))}
         {product.badge && (
-          <span
-            className={cn(
-              "absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wider",
-              badgeTone[product.badge]
-            )}
-          >
+          <span className={cn("absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wider", badgeTone[product.badge])}>
             {product.badge}
           </span>
         )}
       </div>
-      <div className="mt-3 flex gap-3" role="tablist" aria-label="Product images">
-        {product.images.map((img, i) => (
-          <button
-            key={img}
-            type="button"
-            role="tab"
-            aria-selected={i === active}
-            aria-label={`Show image ${i + 1}`}
-            onClick={() => setActive(i)}
-            className={cn(
-              "relative size-20 overflow-hidden rounded-xl bg-surface ring-offset-2 transition",
-              i === active ? "ring-2 ring-brand" : "opacity-70 ring-1 ring-line hover:opacity-100"
-            )}
-          >
-            <Image src={unsplash(img, 200)} alt="" fill sizes="80px" className="object-cover" />
-          </button>
-        ))}
-      </div>
+      {images.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-3" role="tablist" aria-label="Product images">
+          {images.map((img, i) => (
+            <button
+              key={img}
+              type="button"
+              role="tab"
+              aria-selected={i === active}
+              aria-label={`Show image ${i + 1}`}
+              onClick={() => setActive(i)}
+              className={cn(
+                "relative size-20 overflow-hidden rounded-xl bg-white ring-offset-2 transition",
+                i === active ? "ring-2 ring-brand" : "opacity-70 ring-1 ring-line hover:opacity-100"
+              )}
+            >
+              <Image src={img} alt="" fill sizes="80px" onError={() => markBroken(img)} className="object-contain p-1.5" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function PurchasePanel({
-  product,
-  details,
-  qty,
-  onQtyChange,
-}: {
-  product: Product;
-  details: ProductDetails;
-  qty: number;
-  onQtyChange: (q: number) => void;
-}) {
+function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; qty: number; onQtyChange: (q: number) => void }) {
   const router = useRouter();
   const [draft, setDraft] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
 
-  const session = useSession();
-  const listPrice = unitPrice(product);
-  const approved = useApprovedPrices()[product.id];
-  const price = approved !== undefined && approved < listPrice ? approved : listPrice;
-  const isApproved = price < listPrice;
+  const price = product.price;
+  const maxQty = Math.max(1, Math.min(MAX_QTY, product.stock));
+  const soldOut = product.stock <= 0;
   const off = discountPercent(price, product.mrp);
   const total = price * qty;
   const savings = (product.mrp - price) * qty;
+  const clamp = (n: number) => Math.min(maxQty, clampQty(product, n));
 
   const commitDraft = () => {
     if (draft === null) return;
-    onQtyChange(clampQty(product, Number(draft)));
+    onQtyChange(clamp(Number(draft)));
     setDraft(null);
   };
 
-  const add = () => {
-    addToCart(product.id, qty);
+  const add = async () => {
+    if (!(await addToCart(product, qty))) return; // failure is shown as a toast
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1800);
   };
@@ -133,53 +118,42 @@ function PurchasePanel({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
+        {product.brand && (
+          <Link
+            href={`/brand/${product.brand.id}`}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-ink/40 hover:shadow-sm"
+            aria-label={`More from ${product.brand.name}`}
+          >
+            {product.brand.logo && <Image src={product.brand.logo} alt="" width={20} height={20} className="size-5 rounded object-contain" />}
+            {product.brand.name}
+          </Link>
+        )}
         <Link
-          href={`/brand/${product.brand}`}
-          className="inline-flex h-10 items-center rounded-full border border-line bg-white px-4 text-ink transition hover:border-ink/40 hover:shadow-sm"
-          aria-label={`More from ${getBrand(product.brand)?.name ?? "this brand"}`}
+          href={`/shop?category=${product.category.id}`}
+          className="text-xs font-semibold uppercase tracking-[0.16em] text-ink/45 hover:text-ink"
         >
-          <BrandLogo slug={product.brand} imgClassName="h-5 max-w-[120px]" wordmarkClassName="text-[15px]" />
+          {product.category.name}
         </Link>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink/45">{CATEGORY_LABEL[product.category]}</p>
       </div>
-      <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight tracking-tight text-ink md:text-4xl">
-        {product.name}
-      </h1>
-      <p className="mt-3 text-sm leading-relaxed text-ink/65 md:text-[15px]">{details.summary}</p>
+      <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight tracking-tight text-ink md:text-4xl">{product.name}</h1>
+      {product.sku && <p className="mt-2 text-xs text-ink/45">SKU {product.sku}</p>}
 
       {/* Price */}
-      <div className={cn("mt-6 rounded-2xl border p-5", isApproved ? "border-success/30 bg-success/[0.03]" : "border-line")}>
-        {!isApproved && <MemberPriceTag className="mb-3" />}
-        {isApproved && (
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <StatusBadge tone="success">Price challenge approved</StatusBadge>
-            <span className="text-xs text-ink/55">Your price{session ? `, ${session.name.split(" ")[0]}` : ""}</span>
-          </div>
-        )}
+      <div className="mt-6 rounded-2xl border border-line p-5">
+        <MemberPriceTag className="mb-3" />
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-heading text-4xl font-bold tracking-tight text-ink">{formatINR(price)}</span>
-          {isApproved ? (
-            <>
-              <span className="text-xl font-semibold text-ink/35 line-through decoration-sale/70 decoration-2" aria-label={`Regular price ${formatINR(listPrice)}`}>
-                {formatINR(listPrice)}
-              </span>
-              <span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success">
-                You save {formatINR(listPrice - price)}
-              </span>
-            </>
-          ) : (
+          {off > 0 && (
             <>
               <span className="text-base text-ink/40 line-through">{formatINR(product.mrp)}</span>
-              {off > 0 && (
-                <span className="rounded-full bg-sale-soft px-2.5 py-1 text-xs font-semibold text-sale">{off}% off MRP</span>
-              )}
+              <span className="rounded-full bg-sale-soft px-2.5 py-1 text-xs font-semibold text-sale">{off}% off MRP</span>
             </>
           )}
         </div>
         <p className="mt-1 text-xs text-ink/55">
-          {isApproved
-            ? `Approved price you requested · regular price ${formatINR(listPrice)} · MRP ${formatINR(product.mrp)} · inclusive of all taxes`
-            : "Inclusive of all taxes"}
+          Inclusive of {product.taxRate}% GST
+          {soldOut ? " · " : ""}
+          {soldOut && <span className="font-semibold text-sale">Out of stock</span>}
         </p>
 
         {/* Quantity + total */}
@@ -192,10 +166,10 @@ function PurchasePanel({
               <button
                 type="button"
                 aria-label="Decrease quantity"
-                disabled={qty <= 1}
+                disabled={qty <= 1 || soldOut}
                 onClick={() => {
                   setDraft(null);
-                  onQtyChange(clampQty(product, qty - 1));
+                  onQtyChange(clamp(qty - 1));
                 }}
                 className="grid size-11 place-items-center rounded-full text-ink transition hover:bg-surface disabled:text-ink/25 disabled:hover:bg-transparent"
               >
@@ -204,20 +178,20 @@ function PurchasePanel({
               <input
                 id="qty"
                 inputMode="numeric"
+                disabled={soldOut}
                 value={draft ?? String(qty)}
                 onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
                 onBlur={commitDraft}
                 onKeyDown={(e) => e.key === "Enter" && commitDraft()}
-               
                 className="h-full w-16 bg-transparent text-center font-heading text-base font-semibold text-ink outline-none"
               />
               <button
                 type="button"
                 aria-label="Increase quantity"
-                disabled={qty >= MAX_QTY}
+                disabled={qty >= maxQty || soldOut}
                 onClick={() => {
                   setDraft(null);
-                  onQtyChange(clampQty(product, qty + 1));
+                  onQtyChange(clamp(qty + 1));
                 }}
                 className="grid size-11 place-items-center rounded-full text-ink transition hover:bg-surface disabled:text-ink/25"
               >
@@ -229,9 +203,7 @@ function PurchasePanel({
             <p className="text-xs text-ink/55">
               Total · {qty} × {formatINR(price)}
             </p>
-            <p className="font-heading text-lg font-semibold text-ink">
-              {formatINR(total)}
-            </p>
+            <p className="font-heading text-lg font-semibold text-ink">{formatINR(total)}</p>
             {savings > 0 && <p className="text-xs font-medium text-success">You save {formatINR(savings)} vs MRP</p>}
           </div>
         </div>
@@ -240,9 +212,10 @@ function PurchasePanel({
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={add}
+            onClick={() => void add()}
+            disabled={soldOut}
             className={cn(
-              "flex h-12 items-center justify-center gap-2 rounded-full border text-sm font-semibold transition",
+              "flex h-12 items-center justify-center gap-2 rounded-full border text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-line disabled:text-ink/30 disabled:hover:bg-transparent",
               added ? "border-success bg-success text-white" : "border-ink text-ink hover:bg-ink hover:text-white"
             )}
           >
@@ -259,7 +232,8 @@ function PurchasePanel({
           <button
             type="button"
             onClick={orderNow}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep"
+            disabled={soldOut}
+            className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Zap className="size-4" /> Order now
           </button>
@@ -285,7 +259,7 @@ function PurchasePanel({
           <ShieldCheck className="size-4 text-brand" /> Secure payments · UPI, cards & COD
         </li>
         <li className="flex items-center gap-2.5">
-          <Truck className="size-4 text-brand" /> {details.dispatch}
+          <Truck className="size-4 text-brand" /> Ships in 2–4 days
         </li>
         <li className="flex items-center gap-2.5">
           <BadgeCheck className="size-4 text-brand" /> 100% genuine products

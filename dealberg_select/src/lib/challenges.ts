@@ -2,8 +2,6 @@
 
 import { useMemo } from "react";
 
-import { approvedDemoChallenges } from "@/data/demo-challenges";
-import { useSession } from "@/lib/auth";
 import { createLocalStore, newRef } from "@/lib/local-store";
 
 export const APPROVAL_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -12,6 +10,9 @@ export type PriceChallenge = {
   id: string;
   userEmail: string;
   productId: string;
+  /** Snapshot of the product when the challenge was raised (catalogue lives in the products API). */
+  productName?: string;
+  productImage?: string | null;
   quantity: number;
   /** Our unit price for that quantity when the challenge was raised. */
   ourUnitPrice: number;
@@ -45,24 +46,8 @@ export function useChallenges(userEmail: string | undefined) {
   const all = store.useValue();
   return useMemo(() => {
     if (!userEmail) return [];
-    const mine = all.filter((c) => c.userEmail === userEmail);
-    const demo = approvedDemoChallenges.filter((c) => c.userEmail === userEmail && !mine.some((m) => m.id === c.id));
-    return [...mine, ...demo].sort((a, b) => b.submittedAt - a.submittedAt);
+    return all.filter((c) => c.userEmail === userEmail).sort((a, b) => b.submittedAt - a.submittedAt);
   }, [all, userEmail]);
-}
-
-/** Approved price per item by product id, for the signed-in user (latest approval wins). */
-export function useApprovedPrices(): Record<string, number> {
-  const session = useSession();
-  const challenges = useChallenges(session?.email);
-  return useMemo(() => {
-    const map: Record<string, number> = {};
-    [...challenges]
-      .filter((c) => c.status === "approved" && c.approvedPrice)
-      .sort((a, b) => (a.approvedAt ?? 0) - (b.approvedAt ?? 0))
-      .forEach((c) => (map[c.productId] = c.approvedPrice!));
-    return map;
-  }, [challenges]);
 }
 
 export const siteName = (url: string) => {

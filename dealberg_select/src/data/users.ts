@@ -1,10 +1,7 @@
-// Demo shopper accounts (prototype only — real accounts and OTP delivery will come from the backend).
-// Anyone can also sign in with any email; new emails are asked for their name once.
+// Demo shopper accounts — seeded into the database by prisma/seed.ts (shown as shortcuts in the dev login modal).
+// Anyone with an email at a partner organisation domain can also sign up.
 
 export type DemoUser = { email: string; name: string };
-
-/** Every account signs in with this one-time code in the prototype. */
-export const DEMO_OTP = "1234";
 
 export const demoUsers: DemoUser[] = [
   { email: "rahul.verma@ibm.com", name: "Rahul Verma" },

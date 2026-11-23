@@ -2,17 +2,14 @@
 
 import { Building2, Sparkles } from "lucide-react";
 
-import { organisationFor } from "@/data/organisations";
 import { useSession } from "@/lib/auth";
-import { useHydrated } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
 
 /** Hero card telling a signed-in shopper why they see these prices. Renders nothing for guests. */
 export function MemberPricingNote({ className }: { className?: string }) {
-  const hydrated = useHydrated();
   const session = useSession();
-  if (!hydrated || !session) return null;
-  const org = organisationFor(session.email);
+  if (!session) return null;
+  const org = session.organization;
 
   return (
     <div
@@ -61,10 +58,8 @@ export function MemberPricingNote({ className }: { className?: string }) {
 
 /** Small inline label for price boxes, e.g. "IBM member price". */
 export function MemberPriceTag({ className }: { className?: string }) {
-  const hydrated = useHydrated();
-  const session = useSession();
-  const org = organisationFor(session?.email);
-  if (!hydrated || !org) return null;
+  const org = useSession()?.organization;
+  if (!org) return null;
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white", className)}>
       <Building2 className="size-3" /> {org.name} member price
