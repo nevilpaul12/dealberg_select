@@ -1089,7 +1089,7 @@
             "description": "size: MICRO | SMALL | MEDIUM | LARGE | ENTERPRISE. category: TECHNOLOGY | FINANCE | HEALTHCARE | MANUFACTURING | RETAIL | EDUCATION | GOVERNMENT | OTHER. The first domain becomes primary. A domain owned by another org \u2192 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Zeta Labs\",\n  \"size\": \"SMALL\",\n  \"category\": \"TECHNOLOGY\",\n  \"gstin\": \"29ABCDE1234F1Z5\",\n  \"email\": \"hr@zeta.example\",\n  \"status\": \"PENDING\",\n  \"domains\": [\n    \"zeta.example\"\n  ],\n  \"address\": {\n    \"type\": \"WORK\",\n    \"line1\": \"12 Residency Rd\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560025\"\n  }\n}",
+              "raw": "{\n  \"name\": \"Zeta Labs\",\n  \"size\": \"SMALL\",\n  \"category\": \"TECHNOLOGY\",\n  \"gstin\": \"29ABCDE1234F1Z5\",\n  \"email\": \"hr@zeta.example\",\n  \"domains\": [\n    \"zeta.example\"\n  ],\n  \"address\": {\n    \"type\": \"WORK\",\n    \"line1\": \"12 Residency Rd\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560025\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1190,7 +1190,7 @@
             "description": "PENDING\u2192ACTIVE|REJECTED, ACTIVE\u2192SUSPENDED, SUSPENDED\u2192ACTIVE, REJECTED\u2192PENDING. Suspending blocks its users immediately.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

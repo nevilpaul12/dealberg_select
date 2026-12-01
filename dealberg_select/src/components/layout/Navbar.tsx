@@ -44,7 +44,7 @@ export function Navbar() {
           <SheetContent side="left" className="w-[84%] max-w-sm bg-white p-0">
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <div className="border-b border-line px-5 py-5">
-              <Logo />
+              <Logo tagline />
             </div>
             <nav className="flex flex-col px-3 py-4">
               {navLinks.map((link) => (
@@ -64,7 +64,7 @@ export function Navbar() {
           </SheetContent>
         </Sheet>
 
-        <Logo />
+        <Logo tagline />
 
         <nav aria-label="Categories" className="hidden shrink-0 xl:block">
           <ul className="flex items-center gap-1">

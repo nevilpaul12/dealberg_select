@@ -48,7 +48,7 @@ export function Footer() {
       <div className="px-5 md:px-10 xl:px-16 pt-16 md:pt-20">
         <div className="grid gap-12 lg:grid-cols-[1.3fr_2fr]">
           <div>
-            <Logo />
+            <Logo tagline />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-ink/55">
               Genuine electronics, fashion and lifestyle products from top brands. Found a better price? Challenge
               it — confirmed in under 2 hours.

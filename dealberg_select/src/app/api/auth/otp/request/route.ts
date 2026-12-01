@@ -1,6 +1,18 @@
-// POST /api/auth/otp/request   { "email": "rahul.verma@ibm.com" }
-// Step 1 of login: checks the email may sign in, then sends a 6-digit code.
-// Response tells the UI whether to also ask for a name (first-time sign-in).
+// POST /api/auth/otp/request — real OTP issuance/emailing is commented out while using dummy logins.
+import { ok, parseBody, route } from "@/server/http";
+import { requestOtpSchema } from "@/server/validators/auth";
+
+export const POST = route(async (req) => {
+  const { email } = await parseBody(req, requestOtpSchema);
+  return ok({
+    email,
+    isNewUser: false,
+    expiresInSeconds: 600,
+    devCode: "000000",
+  });
+});
+
+/*
 import { issueCode } from "@/server/auth/otp";
 import { resolveLoginTarget } from "@/server/auth/login";
 import { sendLoginCode } from "@/server/auth/mailer";
@@ -21,3 +33,4 @@ export const POST = route(async (req) => {
     ...(process.env.NODE_ENV === "development" && { devCode: code }),
   });
 });
+*/

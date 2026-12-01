@@ -30,17 +30,29 @@ const orgFields = {
   logoUrl: urlOrPathField.nullish(),
 };
 
-export const createOrganizationSchema = z.object({
-  ...orgFields,
-  status: z.enum(OrgStatus).default(OrgStatus.PENDING),
-  /** Email domains of its employees. The first one becomes the primary domain. */
-  domains: z
-    .array(domainField)
-    .min(1, "Add at least one email domain")
-    .max(20)
-    .refine((d) => new Set(d).size === d.length, "Domains must be unique"),
-  address: addressFields.optional(),
-});
+/**
+ * POST /api/organizations (SUPER_ADMIN).
+ *
+ * There is no `status` field: every new organization is created ACTIVE (any status sent is ignored).
+ * `email` is required. It is the org's contact email AND the person who becomes its first ORG_ADMIN,
+ * so it must be on one of the domains being created, or that person could never sign in.
+ */
+export const createOrganizationSchema = z
+  .object({
+    ...orgFields,
+    email: z.string({ error: "Enter the admin's email" }).pipe(emailField),
+    /** Email domains of its employees. The first one becomes the primary domain. */
+    domains: z
+      .array(domainField)
+      .min(1, "Add at least one email domain")
+      .max(20)
+      .refine((d) => new Set(d).size === d.length, "Domains must be unique"),
+    address: addressFields.optional(),
+  })
+  .refine((o) => o.domains.includes(o.email.split("@")[1] ?? ""), {
+    path: ["email"],
+    message: "The admin's email must be on one of the organisation's domains",
+  });
 
 /** Status has its own endpoint (it's a workflow, not a field edit); domains have theirs too. */
 export const updateOrganizationSchema = z
@@ -52,6 +64,28 @@ export const updateOrganizationSchema = z
     /** Creates the org's address, or updates it if one exists. */
     address: addressFields.optional(),
   })
+  .refine(atLeastOneField, NOTHING_TO_UPDATE);
+
+/**
+ * PATCH /api/organizations/:id by the org's OWN ORG_ADMIN: only the profile fields.
+ *
+ * Not editable here, because DealBerg verifies them when it approves an org:
+ *   - gstin / gstinDocument: the tax identity used for invoicing
+ *   - domains / primaryDomainId: they decide who can join (adding "gmail.com" would let anyone in)
+ *   - status: the approval workflow itself
+ * .strict() makes a request that includes any of those fail loudly with a 400,
+ * instead of silently ignoring the field and pretending the save worked.
+ */
+export const orgAdminUpdateOrganizationSchema = z
+  .object({
+    name: orgFields.name.optional(),
+    size: orgFields.size,
+    category: orgFields.category,
+    email: orgFields.email,
+    logoUrl: orgFields.logoUrl,
+    address: addressFields.optional(),
+  })
+  .strict()
   .refine(atLeastOneField, NOTHING_TO_UPDATE);
 
 export const changeOrgStatusSchema = z.object({ status: z.enum(OrgStatus) });

@@ -1,5 +1,17 @@
-// POST /api/auth/otp/verify   { "email": "...", "code": "123456", "firstName"?: "...", "lastName"?: "..." }
-// Step 2 of login: checks the code, creates the account on first sign-in, sets the session cookie.
+// POST /api/auth/otp/verify — real OTP/JWT verification is commented out while using dummy logins.
+import { resolveDummyUser } from "@/server/auth/dummy";
+import { createDummySession } from "@/server/auth/session";
+import { ok, parseBody, route } from "@/server/http";
+import { verifyOtpSchema } from "@/server/validators/auth";
+
+export const POST = route(async (req) => {
+  const { email, firstName, lastName } = await parseBody(req, verifyOtpSchema);
+  const user = await resolveDummyUser(email, firstName, lastName);
+  await createDummySession(user.email);
+  return ok(user);
+});
+
+/*
 import { resolveLoginTarget } from "@/server/auth/login";
 import { consumeCode } from "@/server/auth/otp";
 import { createSession } from "@/server/auth/session";
@@ -31,3 +43,4 @@ export const POST = route(async (req) => {
   await createSession(user);
   return ok(user);
 });
+*/

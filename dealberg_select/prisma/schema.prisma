@@ -41,12 +41,11 @@ enum OrgCategory {
   OTHER
 }
 
-/// Only ACTIVE organizations' employees can sign in.
+/// Every organization starts ACTIVE when a super admin creates it (there is no approval step).
+/// A super admin can switch it to INACTIVE and back. Only ACTIVE organizations' people can sign in.
 enum OrgStatus {
-  PENDING
   ACTIVE
-  SUSPENDED
-  REJECTED
+  INACTIVE
 }
 
 enum UserRole {
@@ -107,7 +106,7 @@ model Organization {
   domainId      BigInt?      @unique @map("domain_id")
   logoUrl       String?      @map("logo_url") @db.VarChar(255)
   addressId     BigInt?      @unique @map("address_id")
-  status        OrgStatus    @default(PENDING)
+  status        OrgStatus    @default(ACTIVE)
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 

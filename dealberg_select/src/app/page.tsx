@@ -1,12 +1,11 @@
-// Home page — a Server Component. Everything shown here (banners, categories, brands, product
-// rails) is assembled on the server from the DealBerg products API catalogue, then streamed
+// Home page — a Server Component. Categories, brands and product rails are assembled on the
+// server from the DealBerg products API catalogue (the hero banners are fixed artwork), then streamed
 // as HTML; the interactive bits (carousels, add to cart) hydrate in the browser.
 import { BrandWall } from "@/components/home/BrandWall";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { ChallengePromo } from "@/components/home/ChallengePromo";
 import { CtaBanner } from "@/components/home/CtaBanner";
 import { Hero } from "@/components/home/Hero";
-import type { HeroSlide } from "@/components/home/HeroBanner";
 import { OnboardingTour } from "@/components/home/OnboardingTour";
 import { ProductRail } from "@/components/home/ProductRail";
 import { ShopByBudget } from "@/components/home/ShopByBudget";
@@ -23,23 +22,13 @@ export default async function Home() {
     getBrandsWithProducts(),
   ]);
 
-  const slides: HeroSlide[] = rails
-    .filter((r) => r.products.length > 0)
-    .map(({ category, products, total }) => ({
-      category: category.superName,
-      title: category.name,
-      caption: `${total} products${products[0]?.brand ? ` · ${[...new Set(products.map((p) => p.brand?.name).filter(Boolean))].slice(0, 3).join(", ")}` : ""}`,
-      from: Math.min(...products.map((p) => p.price)),
-      image: products.find((p) => p.image)?.image ?? null,
-      href: `/shop?category=${category.id}`,
-    }));
 
   const firstRails = rails.slice(0, 3);
   const laterRails = rails.slice(3);
 
   return (
     <>
-      <Hero slides={slides} />
+      <Hero />
       <CategoryStrip superCategories={superCategories} />
       <BrandWall brands={brands} />
       {firstRails.map(({ category, products }) => (

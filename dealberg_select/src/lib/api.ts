@@ -6,8 +6,7 @@
 //   try { const cart = await api<ApiCart>("/api/cart"); }
 //   catch (e) { if (e instanceof ApiError && e.status === 401) ... }
 //
-// The session cookie is httpOnly (JavaScript can't read it). The browser attaches it to
-// these same-origin requests automatically. That's the whole auth story on the client.
+// Dummy login mode: auth uses the httpOnly dummy session cookie; 15-min refresh retry is commented out.
 
 export class ApiError extends Error {
   constructor(
@@ -22,16 +21,32 @@ export class ApiError extends Error {
 
 type Options = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
 
-export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
-  const res = await apiRaw<T>(path, { method, body, signal });
-  return res.data;
+let onSessionExpired: (() => void) | null = null;
+
+/** Registered by src/lib/auth.ts so a 401 signs the client out without a circular import. */
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler;
 }
 
-/** Like api() but also returns `meta` (pagination). */
-export async function apiRaw<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<{ data: T; meta?: PageMeta }> {
-  let res: Response;
+/*
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshAccessToken(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+*/
+
+async function sendRequest(path: string, { method = "GET", body, signal }: Options): Promise<Response> {
   try {
-    res = await fetch(path, {
+    return await fetch(path, {
       method,
       signal,
       credentials: "same-origin",
@@ -41,6 +56,29 @@ export async function apiRaw<T>(path: string, { method = "GET", body, signal }: 
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     throw new ApiError(0, "NETWORK_ERROR", "Can't reach DealBerg right now. Check your connection and try again.");
+  }
+}
+
+export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
+  const res = await apiRaw<T>(path, { method, body, signal });
+  return res.data;
+}
+
+/** Like api() but also returns `meta` (pagination). */
+export async function apiRaw<T>(path: string, opts: Options = {}): Promise<{ data: T; meta?: PageMeta }> {
+  const res = await sendRequest(path, opts);
+
+  /*
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await sendRequest(path, opts);
+    }
+  }
+  */
+
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    onSessionExpired?.();
   }
 
   const json = (await res.json().catch(() => null)) as { data?: T; meta?: PageMeta; error?: ApiErrorBody } | null;

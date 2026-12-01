@@ -1,17 +1,21 @@
 "use client";
 
-import { ChevronDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
 
 import { LoginButton } from "@/components/auth/LoginButton";
-import { initials, signOut, useSession } from "@/lib/auth";
+import { initials, type Session, signOut, useSession } from "@/lib/auth";
 
 const ACCOUNT_LINKS = [
   { href: "/account", label: "My profile", icon: UserRound },
   { href: "/account#challenges", label: "My price challenges", icon: Sparkles },
   { href: "/account#orders", label: "My orders", icon: Package },
 ];
+
+/** Org admins also get "My organisation": a dashboard of their org's activity, plus employee management. */
+const linksFor = (session: Session) =>
+  session.role === "ORG_ADMIN" ? [...ACCOUNT_LINKS, { href: "/organisation", label: "My organisation", icon: Building2 }] : ACCOUNT_LINKS;
 
 export function UserMenu() {
   const session = useSession();
@@ -57,7 +61,7 @@ export function UserMenu() {
             </p>
           </div>
           <div className="my-1 h-px bg-line" />
-          {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+          {linksFor(session).map(({ href, label, icon: Icon }) => (
             <Popover.Close key={href} asChild>
               <Link
                 href={href}
@@ -107,7 +111,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
         </div>
       </div>
       <div className="mt-4 space-y-1">
-        {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+        {linksFor(session).map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}

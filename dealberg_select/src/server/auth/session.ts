@@ -1,26 +1,74 @@
-// Reading/writing the session cookie inside Route Handlers.
+// Reading/writing the dummy login cookie inside Route Handlers.
+// Dual-token (15m access + 7d refresh) cookie code is commented out below for now.
 import "server-only";
 
 import { cookies } from "next/headers";
 
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession } from "./jwt";
+import { DUMMY_SESSION_COOKIE, DUMMY_SESSION_TTL_SECONDS } from "./jwt";
 
-export async function createSession(user: { id: bigint; role: string }) {
-  const token = await signSession({ sub: user.id.toString(), role: user.role });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true, // JavaScript in the browser can't read it → an XSS bug can't steal it
-    secure: process.env.NODE_ENV === "production", // HTTPS-only in production
-    sameSite: "lax", // not sent on cross-site POSTs → basic CSRF protection
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  });
+const cookieOptions = (maxAge: number) => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge,
+});
+
+export async function createDummySession(email: string) {
+  (await cookies()).set(DUMMY_SESSION_COOKIE, email.trim().toLowerCase(), cookieOptions(DUMMY_SESSION_TTL_SECONDS));
+}
+
+export async function readDummySessionEmail(): Promise<string | null> {
+  return (await cookies()).get(DUMMY_SESSION_COOKIE)?.value ?? null;
 }
 
 export async function clearSession() {
-  (await cookies()).delete(SESSION_COOKIE);
+  const jar = await cookies();
+  jar.delete(DUMMY_SESSION_COOKIE);
+  jar.delete("dbs_access");
+  jar.delete("dbs_refresh");
+  jar.delete("dbs_session");
 }
 
-/** The verified token payload from the request's cookie, or null. */
-export async function readSession() {
-  return verifySession((await cookies()).get(SESSION_COOKIE)?.value);
+/*
+import {
+  ACCESS_COOKIE,
+  ACCESS_TTL_SECONDS,
+  LEGACY_SESSION_COOKIE,
+  REFRESH_COOKIE,
+  REFRESH_TTL_SECONDS,
+  type SessionPayload,
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "./jwt";
+
+export async function createSession(user: { id: bigint; role: string }) {
+  const payload = { sub: user.id.toString(), role: user.role };
+  const [accessToken, refreshToken] = await Promise.all([signAccessToken(payload), signRefreshToken(payload)]);
+  const jar = await cookies();
+  jar.set(ACCESS_COOKIE, accessToken, cookieOptions(ACCESS_TTL_SECONDS));
+  jar.set(REFRESH_COOKIE, refreshToken, cookieOptions(REFRESH_TTL_SECONDS));
+  jar.delete(LEGACY_SESSION_COOKIE);
 }
+
+export async function issueAccessCookie(user: { id: bigint; role: string }) {
+  const accessToken = await signAccessToken({ sub: user.id.toString(), role: user.role });
+  (await cookies()).set(ACCESS_COOKIE, accessToken, cookieOptions(ACCESS_TTL_SECONDS));
+}
+
+export async function readRefreshToken(): Promise<SessionPayload | null> {
+  return verifyRefreshToken((await cookies()).get(REFRESH_COOKIE)?.value);
+}
+
+export async function readSession(): Promise<SessionPayload | null> {
+  const jar = await cookies();
+  const refresh = await verifyRefreshToken(jar.get(REFRESH_COOKIE)?.value);
+  if (!refresh) return null;
+
+  const access = await verifyAccessToken(jar.get(ACCESS_COOKIE)?.value);
+  if (!access || access.sub !== refresh.sub) return null;
+  return access;
+}
+*/

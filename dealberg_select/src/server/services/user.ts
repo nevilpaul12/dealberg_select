@@ -35,8 +35,8 @@ import type { z } from "zod";
 import type { UserRole } from "@/generated/prisma/enums";
 import type { AuthUser } from "@/server/auth/guards";
 import { prisma } from "@/server/db";
-import { badRequest, forbidden, notFound } from "@/server/http";
-import type { adminCreateUserSchema, adminUpdateUserSchema } from "@/server/validators/user";
+import { badRequest, forbidden, notFound, paginate } from "@/server/http";
+import type { adminCreateUserSchema, adminUpdateUserSchema, listUsersQuery } from "@/server/validators/user";
 
 function actorOrgId(actor: AuthUser) {
   if (!actor.organization) throw forbidden();
@@ -46,6 +46,29 @@ function actorOrgId(actor: AuthUser) {
 /** Prisma `where` that limits queries to the users this admin may see. */
 export function userScope(actor: AuthUser): Prisma.UserWhereInput {
   return actor.role === "SUPER_ADMIN" ? {} : { orgId: actorOrgId(actor) };
+}
+
+/**
+ * One page of the users this admin may see. Shared by GET /api/users and the
+ * /organisation/employees page, so both apply exactly the same filters and scope.
+ */
+export async function listUsers(actor: AuthUser, query: z.output<typeof listUsersQuery>) {
+  const { q, orgId, role, isActive, ...page } = query;
+  const where: Prisma.UserWhereInput = {
+    ...(orgId && { orgId }),
+    ...(role && { role }),
+    ...(isActive !== undefined && { isActive }),
+    ...(q && {
+      OR: (["firstName", "lastName", "email", "phone"] as const).map((field) => ({ [field]: { contains: q, mode: "insensitive" } })),
+    }),
+    ...userScope(actor), // LAST, so an ORG_ADMIN's ?orgId=<other org> can't override their scope
+  };
+  const { skip, take, meta } = paginate(page);
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({ where, select: userSelect, orderBy: [{ firstName: "asc" }, { id: "asc" }], skip, take }),
+    prisma.user.count({ where }),
+  ]);
+  return { users, meta: meta(total) };
 }
 
 export async function findUserForAdmin(actor: AuthUser, id: bigint) {

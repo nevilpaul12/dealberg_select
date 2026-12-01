@@ -10,7 +10,7 @@ export function CategoryStrip({ superCategories }: { superCategories: CatalogSup
     s.categories.filter((c) => c.productCount > 0).map((c) => ({ ...c, superName: s.name }))
   );
   return (
-    <section aria-labelledby="categories-title" className="px-5 md:px-10 xl:px-16 pb-6 pt-4 md:pb-10">
+    <section id="categories" aria-labelledby="categories-title" className="scroll-mt-32 px-5 md:px-10 xl:px-16 pb-6 pt-4 md:pb-10">
       <Reveal>
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>

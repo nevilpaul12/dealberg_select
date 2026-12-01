@@ -1,6 +1,6 @@
 // PATCH /api/organizations/:id/status  { "status": "ACTIVE" }      SUPER_ADMIN
-// Approve / reject / suspend / restore. Invalid jumps (e.g. REJECTED → ACTIVE) get 409
-// with the allowed next statuses. Suspending takes effect on members' very next request.
+// Switch an organization ACTIVE ⇄ INACTIVE. Anything else gets 409
+// with the allowed next statuses. Making it INACTIVE takes effect on members' very next request.
 import { requireRole } from "@/server/auth/guards";
 import { ok, parseBody, parseId, route } from "@/server/http";
 import { changeOrgStatus } from "@/server/services/organization";

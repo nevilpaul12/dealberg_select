@@ -1,6 +1,7 @@
 // /api/organizations                                  SUPER_ADMIN only
 //   GET  — list   ?q=ibm&status=ACTIVE&size=ENTERPRISE&category=TECHNOLOGY&page=1&limit=20
-//   POST — create { name, size?, category?, gstin?, email?, logoUrl?, status?, domains: [...], address? }
+//   POST — create { name, email, domains: [...], size?, category?, gstin?, logoUrl?, address? }
+//          Always created ACTIVE. `email` (on one of the domains) also becomes the org's first ORG_ADMIN.
 import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/server/auth/guards";
 import { prisma } from "@/server/db";

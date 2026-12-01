@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Heart, Plus } from "lucide-react";
+import { Check, Heart, Plus, Sparkles } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -125,6 +125,18 @@ export function ProductCard({ product }: { product: Product }) {
             {added ? <Check className="size-4" /> : <Plus className="size-4" />}
           </button>
         </div>
+        {/* Opens the product page at its price-challenge form (#challenge), so the full flow
+            (sign-in check, link validation, confirmation) lives in one place. relative z-10 lifts it
+            above the title link's full-card click area. */}
+        {!soldOut && (
+          <Link
+            href={`/product/${product.id}#challenge`}
+            aria-label={`Challenge the price of ${product.name}`}
+            className="relative z-10 mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-line text-xs font-medium text-ink transition hover:border-ink hover:bg-ink hover:text-white"
+          >
+            <Sparkles className="size-3.5" /> Challenge price
+          </Link>
+        )}
       </div>
     </article>
   );

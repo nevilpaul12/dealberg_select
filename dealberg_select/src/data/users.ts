@@ -1,17 +1,44 @@
-// Demo shopper accounts — seeded into the database by prisma/seed.ts (shown as shortcuts in the dev login modal).
-// Anyone with an email at a partner organisation domain can also sign up.
+// Dummy accounts for one-click login while OTP/JWT auth is commented out.
+// Covers all three roles so storefront, org admin (/organisation), and super admin APIs
+// can be tested immediately without OTP email delivery.
 
-export type DemoUser = { email: string; name: string };
+export type DemoUser = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  name: string;
+  role: "EMPLOYEE" | "ORG_ADMIN" | "SUPER_ADMIN";
+  label: string;
+};
+
+export const DUMMY_ORG = {
+  name: "DealBerg Demo Org",
+  domain: "demo.dealberg.com",
+} as const;
 
 export const demoUsers: DemoUser[] = [
-  { email: "rahul.verma@ibm.com", name: "Rahul Verma" },
-  { email: "ananya.iyer@ibm.com", name: "Ananya Iyer" },
-  { email: "meera.nair@google.com", name: "Meera Nair" },
-  { email: "karthik.rao@google.com", name: "Karthik Rao" },
-  { email: "sanjay.menon@cisco.com", name: "Sanjay Menon" },
-  { email: "divya.shah@cisco.com", name: "Divya Shah" },
-  { email: "aditya.kulkarni@wipro.com", name: "Aditya Kulkarni" },
-  { email: "neha.joshi@wipro.com", name: "Neha Joshi" },
-  { email: "vikram.reddy@infosys.com", name: "Vikram Reddy" },
-  { email: "pooja.sharma@infosys.com", name: "Pooja Sharma" },
+  {
+    email: "employee@demo.dealberg.com",
+    firstName: "Aarav",
+    lastName: "Mehta",
+    name: "Aarav Mehta",
+    role: "EMPLOYEE",
+    label: "Employee",
+  },
+  {
+    email: "orgadmin@demo.dealberg.com",
+    firstName: "Priya",
+    lastName: "Nair",
+    name: "Priya Nair",
+    role: "ORG_ADMIN",
+    label: "Org Admin",
+  },
+  {
+    email: "admin@dealberg.com",
+    firstName: "DealBerg",
+    lastName: "Admin",
+    name: "DealBerg Admin",
+    role: "SUPER_ADMIN",
+    label: "Super Admin",
+  },
 ];
