@@ -44,7 +44,8 @@ next-env.d.ts
 # prisma generated client (rebuilt by `prisma generate`)
 /src/generated/
 
-.reference/
-
-.AGENTS.md
-.CLAUDE.md
+# docs, notes and AI agent files (kept local only)
+*.md
+docs/
+reference/
+.claude/
