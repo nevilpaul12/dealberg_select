@@ -1,0 +1,282 @@
+// DealBerg Select — database schema
+// Source of truth: reference/DealBerg Select DB Schema.pdf
+//
+// Conventions used throughout:
+//   - Model fields are camelCase in TypeScript; @map("snake_case") keeps the real column names.
+//   - Table names come from @@map("plural_snake_case").
+//   - IDs are BigInt (Postgres bigint / bigserial), as in the PDF.
+//   - Money is Decimal(12,2) — never Float (floats can't represent 0.10 exactly).
+//   - Free-text "kind" columns from the PDF (size, role, status, ...) are Postgres enums.
+//
+// After editing this file run:  npm run db:migrate -- --name <what_changed>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+/// Headcount band of an organization.
+enum OrgSize {
+  MICRO // 1–10
+  SMALL // 11–50
+  MEDIUM // 51–200
+  LARGE // 201–1000
+  ENTERPRISE // 1000+
+}
+
+enum OrgCategory {
+  TECHNOLOGY
+  FINANCE
+  HEALTHCARE
+  MANUFACTURING
+  RETAIL
+  EDUCATION
+  GOVERNMENT
+  OTHER
+}
+
+/// Every organization starts ACTIVE when a super admin creates it (there is no approval step).
+/// A super admin can switch it to INACTIVE and back. Only ACTIVE organizations' people can sign in.
+enum OrgStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserRole {
+  SUPER_ADMIN // DealBerg staff: manages everything
+  ORG_ADMIN // manages their own organization's users and exclusive products
+  EMPLOYEE // shops on the storefront
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum AddressType {
+  HOME
+  WORK
+  OTHER
+  BILLING
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+/// How the customer chose to pay at checkout. (Not in the PDF — the storefront collects it.)
+enum PaymentMethod {
+  COD // cash / UPI on delivery
+  UPI
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+// ─────────────────────── Organizations ───────────────────────
+
+model Organization {
+  id            BigInt       @id @default(autoincrement())
+  name          String       @db.VarChar(150)
+  size          OrgSize?
+  category      OrgCategory?
+  gstin         String?      @unique @db.VarChar(15)
+  gstinDocument String?      @map("gstin_document") @db.VarChar(255)
+  email         String?      @db.VarChar(150)
+  /// The org's main email domain (one of `domains`).
+  domainId      BigInt?      @unique @map("domain_id")
+  logoUrl       String?      @map("logo_url") @db.VarChar(255)
+  addressId     BigInt?      @unique @map("address_id")
+  status        OrgStatus    @default(ACTIVE)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  // Two relations to org_domains, so each needs a name:
+  //   primaryDomain → organizations.domain_id points at ONE domain
+  //   domains       → org_domains.org_id: an org owns MANY domains
+  primaryDomain OrgDomain?  @relation("OrgPrimaryDomain", fields: [domainId], references: [id], onDelete: SetNull)
+  domains       OrgDomain[] @relation("OrgDomains")
+  address       Address?    @relation("OrgAddress", fields: [addressId], references: [id], onDelete: SetNull)
+  users         User[]
+
+  @@index([status])
+  @@map("organizations")
+}
+
+/// Email domains that identify an organization's employees (e.g. "ibm.com").
+model OrgDomain {
+  id        BigInt   @id @default(autoincrement())
+  orgId     BigInt   @map("org_id")
+  domain    String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  organization Organization  @relation("OrgDomains", fields: [orgId], references: [id], onDelete: Cascade)
+  primaryOf    Organization? @relation("OrgPrimaryDomain")
+
+  @@index([orgId])
+  @@map("org_domains")
+}
+
+// ─────────────────────── Users & addresses ───────────────────────
+
+model User {
+  id          BigInt    @id @default(autoincrement())
+  /// Null only for SUPER_ADMIN (DealBerg staff belong to no client org).
+  orgId       BigInt?   @map("org_id")
+  firstName   String    @map("first_name") @db.VarChar(50)
+  lastName    String?   @map("last_name") @db.VarChar(50)
+  email       String    @unique @db.VarChar(150)
+  /// Nullable because OTP self sign-up only collects an email.
+  /// REQUIRED when an admin creates a user — enforced in src/server/validators/user.ts.
+  phone       String?   @unique @db.VarChar(15)
+  role        UserRole  @default(EMPLOYEE)
+  joiningDate DateTime? @map("joining_date") @db.Date
+  dob         DateTime? @db.Date
+  gender      Gender?
+  profilePic  String?   @map("profile_pic") @db.VarChar(255)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  addresses    Address[]
+  cartItems    CartItem[]
+  orders       Order[]
+
+  @@index([orgId])
+  @@map("users")
+}
+
+model Address {
+  id           BigInt      @id @default(autoincrement())
+  /// Null when this is an organization's address rather than a user's.
+  userId       BigInt?     @map("user_id")
+  type         AddressType @default(HOME)
+  /// Recipient for deliveries. (Not in the PDF — the checkout form collects them.)
+  contactName  String?     @map("contact_name") @db.VarChar(100)
+  contactPhone String?     @map("contact_phone") @db.VarChar(15)
+  line1        String      @db.VarChar(255)
+  line2        String?     @db.VarChar(255)
+  landmark     String?     @db.VarChar(100)
+  city         String      @db.VarChar(100)
+  state        String      @db.VarChar(100)
+  country      String      @default("India") @db.VarChar(100)
+  pincode      String      @db.VarChar(10)
+  isDefault    Boolean     @default(false) @map("is_default")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization   Organization? @relation("OrgAddress")
+  shippingOrders Order[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// ─────────────────────── Catalogue ───────────────────────
+// Products, brands and categories are NOT stored here: they come from the DealBerg products
+// API (PRODUCTS_URL, read by src/server/catalog). Cart and order rows keep that API's product id.
+
+// ─────────────────────── Cart & orders ───────────────────────
+
+model CartItem {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  /// Product id in the DealBerg products API (no foreign key — the catalogue lives there).
+  productId BigInt   @map("product_id")
+  quantity  Int
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// A product appears at most once per cart; adding again increases quantity.
+  @@unique([userId, productId])
+  @@map("cart")
+}
+
+model Order {
+  id                BigInt        @id @default(autoincrement())
+  orderNumber       String        @unique @map("order_number") @db.VarChar(30)
+  userId            BigInt        @map("user_id")
+  shippingAddressId BigInt        @map("shipping_address_id")
+  subTotal          Decimal       @map("sub_total") @db.Decimal(12, 2)
+  taxAmount         Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  shippingCharge    Decimal       @default(0) @map("shipping_charge") @db.Decimal(12, 2)
+  totalAmount       Decimal       @map("total_amount") @db.Decimal(12, 2)
+  status            OrderStatus   @default(PENDING)
+  paymentStatus     PaymentStatus @default(PENDING) @map("payment_status")
+  paymentMethod     PaymentMethod @default(COD) @map("payment_method")
+  notes             String?       @db.Text
+  placedAt          DateTime      @default(now()) @map("placed_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  // Restrict: an order is a financial record, so its user/address can't be hard-deleted under it.
+  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  shippingAddress Address     @relation(fields: [shippingAddressId], references: [id], onDelete: Restrict)
+  items           OrderItem[]
+
+  @@index([userId, placedAt])
+  @@index([status])
+  @@map("orders")
+}
+
+/// A snapshot of each product at purchase time — later price/name changes don't rewrite history.
+/// The product itself lives in the DealBerg products API, so everything needed to show the
+/// order later (name, SKU, image, MRP) is copied here.
+model OrderItem {
+  id          BigInt   @id @default(autoincrement())
+  orderId     BigInt   @map("order_id")
+  /// Product id in the DealBerg products API (no foreign key).
+  productId   BigInt   @map("product_id")
+  productName String   @map("product_name") @db.VarChar(200)
+  sku         String?  @db.VarChar(50)
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  unitMrp     Decimal? @map("unit_mrp") @db.Decimal(12, 2)
+  quantity    Int
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(12, 2)
+  taxRate     Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount   Decimal  @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalPrice  Decimal  @map("total_price") @db.Decimal(12, 2)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// ─────────────────────── Auth (not in the PDF) ───────────────────────
+
+/// One-time login codes. We store a hash, never the code itself.
+model OtpCode {
+  id         BigInt    @id @default(autoincrement())
+  email      String    @db.VarChar(150)
+  codeHash   String    @map("code_hash") @db.VarChar(128)
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@map("otp_codes")
+}

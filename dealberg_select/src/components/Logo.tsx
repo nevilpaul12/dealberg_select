@@ -4,12 +4,19 @@ import Link from "next/link";
 import logo from "@/assets/logo.png";
 import { cn } from "@/lib/utils";
 
-export function Logo({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
+
+
+/**
+ * The DealBerg Select logo, linking home.
+ * `tagline` adds a small line under it; used in the header, mobile menu and footer, but not the
+ * splash screen (which shows the large logo on its own).
+ */
+export function Logo({ className, size = "md", tagline = false }: { className?: string; size?: "md" | "lg"; tagline?: boolean }) {
   return (
     <Link
       href="/"
-      aria-label="DealBerg Select home"
-      className={cn("relative inline-flex shrink-0 items-center", className)}
+
+      className={cn("relative inline-flex shrink-0 flex-col items-start", className)}
     >
       <Image
         src={logo}
@@ -18,6 +25,7 @@ export function Logo({ className, size = "md" }: { className?: string; size?: "m
         sizes={size === "lg" ? "380px" : "130px"}
         className={cn("w-auto", size === "lg" ? "h-24 md:h-32" : "h-8 md:h-11")}
       />
+     
     </Link>
   );
 }

@@ -1,30 +1,44 @@
+// /shop — Server Component. Reads the filters from the URL, runs the first catalogue query on
+// the server, and hands the results to <ShopView> (a Client Component) for interaction.
 import type { Metadata } from "next";
 
-import { ShopView, type ShopFilters } from "@/components/shop/ShopView";
-import { getBrand } from "@/data/brands";
-import { CATEGORY_LABEL } from "@/data/products";
-import type { CategorySlug } from "@/types";
+import { ShopView } from "@/components/shop/ShopView";
+import { apiQuery, PAGE_SIZE, PRICE_RANGES, type ShopFilters } from "@/lib/shop-filters";
+import { findCategory, getSuperCategories, queryProducts } from "@/server/catalog";
+import { productQuerySchema, toCatalogQuery } from "@/server/validators/catalog";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-export async function generateMetadata({ searchParams }: PageProps<"/shop">): Promise<Metadata> {
-  const category = one((await searchParams).category) as CategorySlug;
-  return { title: `${CATEGORY_LABEL[category] ?? "Shop all products"} — DealBerg Select` };
-}
-
-export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
-  const sp = await searchParams;
-  const category = one(sp.category);
-  const initial: ShopFilters = {
-    category: category in CATEGORY_LABEL ? (category as CategorySlug) : "all",
-    brands: one(sp.brand).split(",").filter((b) => getBrand(b)),
-    price: one(sp.price) || null,
+async function filtersFrom(sp: Awaited<PageProps<"/shop">["searchParams"]>): Promise<ShopFilters> {
+  const supers = await getSuperCategories();
+  const categoryId = one(sp.category);
+  const found = categoryId ? await findCategory(categoryId) : null;
+  const superId = found?.superCategory.id ?? (supers.some((s) => s.id === one(sp.super)) ? one(sp.super) : "all");
+  return {
+    super: superId,
+    category: found?.category.id ?? null,
+    brands: one(sp.brand).split(",").filter((b) => /^\d+$/.test(b)),
+    price: PRICE_RANGES.some((r) => r.id === one(sp.price)) ? one(sp.price) : null,
     max: Number(one(sp.max)) || null,
     discount: Number(one(sp.discount)) || 0,
     sort: one(sp.sort) || "featured",
     q: one(sp.q),
   };
+}
+
+export async function generateMetadata({ searchParams }: PageProps<"/shop">): Promise<Metadata> {
+  const sp = await searchParams;
+  const found = one(sp.category) ? await findCategory(one(sp.category)) : null;
+  const sup = (await getSuperCategories()).find((s) => s.id === one(sp.super));
+  return { title: `${found?.category.name ?? sup?.name ?? "Shop all products"} — DealBerg Select` };
+}
+
+export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
+  const initial = await filtersFrom(await searchParams);
+  // Same query the browser will send later, run directly on the server for the first paint.
+  const query = productQuerySchema.parse(Object.fromEntries(new URLSearchParams(apiQuery(initial))));
+  const [initialData, superCategories] = await Promise.all([queryProducts({ ...toCatalogQuery(query), size: PAGE_SIZE }), getSuperCategories()]);
 
   // Remount when the URL is changed by a link (e.g. the navbar), so the filters start fresh.
-  return <ShopView key={JSON.stringify(initial)} initial={initial} />;
+  return <ShopView key={JSON.stringify(initial)} initial={initial} initialData={initialData} superCategories={superCategories} />;
 }

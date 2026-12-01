@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-export const OTP_LENGTH = 4;
+export const OTP_LENGTH = 6;
 
 /** Four single-digit boxes: auto-advance, backspace to previous, arrow keys, and paste/autofill of the whole code. */
 export function OtpInput({
@@ -45,7 +45,7 @@ export function OtpInput({
   };
 
   return (
-    <div className="flex gap-3" role="group" aria-label="4-digit verification code">
+    <div className="flex gap-2 sm:gap-2.5" role="group" aria-label={`${OTP_LENGTH}-digit verification code`}>
       {digits.map((digit, i) => (
         <input
           key={i}
@@ -96,7 +96,7 @@ export function OtpInput({
             }
           }}
           className={cn(
-            "size-14 rounded-xl border bg-white text-center font-heading text-2xl font-bold text-ink caret-brand outline-none transition sm:size-16",
+            "h-13 w-11 rounded-xl border bg-white text-center font-heading text-xl font-bold text-ink caret-brand outline-none transition sm:h-14 sm:w-12 sm:text-2xl",
             "focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:bg-surface disabled:text-ink/50",
             invalid ? "border-sale focus:border-sale focus:ring-sale/10" : digit ? "border-ink/30" : "border-line"
           )}

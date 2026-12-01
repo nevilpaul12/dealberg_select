@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Instrument_Serif } from "next/font/google";
 
 import { MotionProvider } from "@/components/MotionProvider";
 import { SplashScreen } from "@/components/SplashScreen";
 import { LoginModal } from "@/components/auth/LoginModal";
+import { LoginRedirect } from "@/components/auth/LoginRedirect";
+import { Toaster } from "@/components/ui/Toaster";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
@@ -49,6 +52,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="flex-1">{children}</main>
           <Footer />
           <LoginModal />
+          <Toaster />
+          {/* useSearchParams needs a Suspense boundary so the rest of the page can still prerender. */}
+          <Suspense fallback={null}>
+            <LoginRedirect />
+          </Suspense>
         </MotionProvider>
       </body>
     </html>

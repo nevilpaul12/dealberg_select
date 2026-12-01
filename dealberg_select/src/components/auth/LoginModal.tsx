@@ -1,32 +1,26 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UserRound } from "lucide-react";
+import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-import { FieldError, fieldClass, labelClass, primaryButtonClass } from "@/components/ui/form-styles";
-import { OTP_LENGTH, OtpInput } from "@/components/auth/OtpInput";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DEMO_OTP, demoUsers } from "@/data/users";
-import {
-  type Account,
-  createAccount,
-  findAccount,
-  initials,
-  isValidEmail,
-  maskEmail,
-  normalizeEmail,
-  signIn,
-  signOut,
-  useSession,
-  verifyOtp,
-} from "@/lib/auth";
-import { closeLogin, useLoginModal } from "@/lib/login-modal";
+import { FieldError, fieldClass, labelClass, primaryButtonClass } from "@/components/ui/form-styles";
+import { errorMessage } from "@/lib/api";
+import { dummySignIn, initials, isValidEmail, normalizeEmail, type Session, signOut, useSession } from "@/lib/auth";
 import { unsplash } from "@/lib/format";
+import { closeLogin, useLoginModal } from "@/lib/login-modal";
 import { cn } from "@/lib/utils";
 
+/* OTP login imports & constants commented out while using dummy logins:
+import { ArrowLeft, UserRound } from "lucide-react";
+import { OTP_LENGTH, OtpInput } from "@/components/auth/OtpInput";
+import { type ApiOtpRequest } from "@/lib/api";
+import { maskEmail, requestLoginCode, verifyLoginCode } from "@/lib/auth";
+const RESEND_SECONDS = 60;
+*/
+
 const SAVINGS_IMAGE = "1607083206869-4c7672e72a8a"; // "SALE" shopping bags and "50%" on a dark backdrop
-const RESEND_SECONDS = 30;
 
 export function LoginModal() {
   const { open, session } = useLoginModal();
@@ -116,11 +110,7 @@ function SavingsPanel() {
   );
 }
 
-type Step =
-  | { name: "email" }
-  | { name: "otp"; email: string; account?: Account }
-  | { name: "profile"; email: string }
-  | { name: "done"; account: Account; isNew: boolean };
+type Step = { name: "email" } | { name: "done"; session: Session };
 
 function LoginFlow() {
   const session = useSession();
@@ -150,7 +140,7 @@ function LoginFlow() {
           </button>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="h-11 rounded-full border border-line px-6 text-sm font-semibold text-ink transition hover:bg-surface"
           >
             Sign out
@@ -160,77 +150,52 @@ function LoginFlow() {
     );
   }
 
-  const finish = (account: Account, isNew: boolean) => {
-    signIn({ email: account.email, name: account.name });
-    setStep({ name: "done", account, isNew });
-  };
-
   switch (step.name) {
     case "email":
-      return (
-        <EmailStep
-          email={email}
-          onEmailChange={setEmail}
-          onContinue={(value) => setStep({ name: "otp", email: normalizeEmail(value), account: findAccount(value) })}
-        />
-      );
-    case "otp":
-      return (
-        <OtpStep
-          email={step.email}
-          isNew={!step.account}
-          onBack={() => setStep({ name: "email" })}
-          onVerified={() => (step.account ? finish(step.account, false) : setStep({ name: "profile", email: step.email }))}
-        />
-      );
-    case "profile":
-      return <ProfileStep email={step.email} onDone={(name) => finish(createAccount(step.email, name), true)} />;
+      return <EmailStep email={email} onEmailChange={setEmail} onSignedIn={(s) => setStep({ name: "done", session: s })} />;
     case "done":
-      return <DoneStep account={step.account} isNew={step.isNew} />;
+      return <DoneStep name={step.session.name} />;
   }
 }
 
 function EmailStep({
   email,
   onEmailChange,
-  onContinue,
+  onSignedIn,
 }: {
   email: string;
   onEmailChange: (v: string) => void;
-  onContinue: (email: string) => void;
+  onSignedIn: (session: Session) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  const submit = (value: string) => {
+  const submit = async (value: string) => {
     if (!isValidEmail(value)) return setError("Enter a valid email address.");
-    // Prototype: simulate sending the OTP.
     setSending(true);
-    window.setTimeout(() => onContinue(value), 500);
-  };
-
-  const pick = (value: string) => {
-    onEmailChange(value);
-    setError(null);
-    submit(value);
+    try {
+      onSignedIn(await dummySignIn({ email: normalizeEmail(value) }));
+    } catch (err) {
+      setError(errorMessage(err));
+      setSending(false);
+    }
   };
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Sign in or create account</p>
-      <DialogTitle className="mt-2 text-2xl md:text-[26px]">Welcome to DealBerg Select</DialogTitle>
-      <DialogDescription>Enter your email and we&apos;ll send you a 4-digit code. New here? We&apos;ll set up your account.</DialogDescription>
+      <DialogTitle className="text-2xl md:text-[26px]">Welcome to DealBerg Select</DialogTitle>
+      <DialogDescription>Sign in with your work email.</DialogDescription>
 
       <form
         noValidate
-        className="mt-6"
+        className="mt-5"
         onSubmit={(e) => {
           e.preventDefault();
-          submit(email);
+          void submit(email);
         }}
       >
         <label htmlFor="login-email" className={labelClass}>
-          Email
+          Work email
         </label>
         <input
           id="login-email"
@@ -241,7 +206,7 @@ function EmailStep({
             onEmailChange(e.target.value);
             setError(null);
           }}
-          placeholder="you@example.com"
+          placeholder="you@company.com"
           aria-invalid={!!error}
           aria-describedby={error ? "login-email-error" : undefined}
           disabled={sending}
@@ -251,212 +216,20 @@ function EmailStep({
         <button type="submit" disabled={sending} className={cn(primaryButtonClass, "mt-4")}>
           {sending ? (
             <>
-              <Loader2 className="size-4 animate-spin" /> Sending code…
+              <Loader2 className="size-4 animate-spin" /> Signing in…
             </>
           ) : (
             <>
-              Continue <ArrowRight className="size-4" />
+              Sign in <ArrowRight className="size-4" />
             </>
           )}
         </button>
       </form>
-
-      {/* Prototype helper: demo shopper accounts. Remove once real auth is wired up. */}
-      <section className="mt-6 rounded-xl border border-dashed border-line p-4" aria-labelledby="demo-accounts">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id="demo-accounts" className="text-sm font-semibold text-ink">
-            Demo accounts
-          </h3>
-          <p className="text-xs text-ink/55">
-            OTP <code className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">{DEMO_OTP}</code>
-          </p>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {demoUsers.map((u) => (
-            <li key={u.email}>
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => pick(u.email)}
-                title={u.email}
-                className="rounded-full bg-surface px-2.5 py-1 text-xs text-ink/80 transition hover:bg-brand-soft hover:text-brand disabled:opacity-50"
-              >
-                {u.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-ink/50">Or enter any email to try creating a new account.</p>
-      </section>
     </div>
   );
 }
 
-function OtpStep({
-  email,
-  isNew,
-  onBack,
-  onVerified,
-}: {
-  email: string;
-  isNew: boolean;
-  onBack: () => void;
-  onVerified: () => void;
-}) {
-  const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
-  const [error, setError] = useState<string | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
-  const [resent, setResent] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setSecondsLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const verify = (code: string) => {
-    if (code.length < OTP_LENGTH) return setError("Enter all 4 digits.");
-    setVerifying(true);
-    window.setTimeout(() => {
-      if (verifyOtp(code)) {
-        onVerified();
-      } else {
-        setVerifying(false);
-        setError("Incorrect code. Please try again.");
-        setDigits(Array(OTP_LENGTH).fill(""));
-        setAttempt((a) => a + 1); // remount the boxes so focus returns to the first one
-      }
-    }, 450);
-  };
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={onBack}
-        className="-ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-ink/60 transition hover:bg-surface hover:text-ink"
-      >
-        <ArrowLeft className="size-4" /> Change email
-      </button>
-
-      <DialogTitle className="mt-4 text-2xl md:text-[26px]">Enter verification code</DialogTitle>
-      <DialogDescription>
-        We sent a 4-digit code to <span className="font-semibold text-ink">{maskEmail(email)}</span>
-      </DialogDescription>
-      {isNew && (
-        <p className="mt-3 inline-flex rounded-full bg-surface px-3 py-1 text-xs font-medium text-ink/70">New account — welcome!</p>
-      )}
-
-      <form
-        noValidate
-        className="mt-7"
-        onSubmit={(e) => {
-          e.preventDefault();
-          verify(digits.join(""));
-        }}
-      >
-        <OtpInput
-          key={attempt}
-          digits={digits}
-          onChange={(d) => {
-            setDigits(d);
-            setError(null);
-          }}
-          onComplete={verify}
-          invalid={!!error}
-          disabled={verifying}
-          describedBy={error ? "otp-error" : "otp-hint"}
-        />
-        <FieldError id="otp-error">{error}</FieldError>
-
-        <p id="otp-hint" className="mt-4 text-xs text-ink/55">
-          Demo code: <code className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">{DEMO_OTP}</code>
-        </p>
-
-        <button type="submit" disabled={verifying} className={cn(primaryButtonClass, "mt-6")}>
-          {verifying ? (
-            <>
-              <Loader2 className="size-4 animate-spin" /> Verifying…
-            </>
-          ) : (
-            "Verify"
-          )}
-        </button>
-      </form>
-
-      <p className="mt-5 text-center text-sm text-ink/60" aria-live="polite">
-        {secondsLeft > 0 ? (
-          <>
-            {resent ? "Code resent. " : "Didn’t get the code? "}Resend in{" "}
-            <span className="font-semibold tabular-nums text-ink">0:{String(secondsLeft).padStart(2, "0")}</span>
-          </>
-        ) : (
-          <>
-            Didn&apos;t get the code?{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setSecondsLeft(RESEND_SECONDS);
-                setResent(true);
-              }}
-              className="font-semibold text-brand hover:underline"
-            >
-              Resend OTP
-            </button>
-          </>
-        )}
-      </p>
-    </div>
-  );
-}
-
-function ProfileStep({ email, onDone }: { email: string; onDone: (name: string) => void }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim().length < 2) return setError("Enter your name.");
-        onDone(name);
-      }}
-    >
-      <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
-        <UserRound className="size-5.5" />
-      </span>
-      <DialogTitle className="mt-5 text-2xl">What should we call you?</DialogTitle>
-      <DialogDescription>
-        Creating your account for <span className="font-semibold text-ink">{email}</span>.
-      </DialogDescription>
-      <label htmlFor="signup-name" className={cn(labelClass, "mt-6")}>
-        Full name
-      </label>
-      <input
-        id="signup-name"
-        autoComplete="name"
-        autoFocus
-        value={name}
-        onChange={(e) => {
-          setName(e.target.value);
-          setError(null);
-        }}
-        placeholder="e.g. Priya Sharma"
-        aria-invalid={!!error}
-        aria-describedby={error ? "signup-name-error" : undefined}
-        className={fieldClass}
-      />
-      <FieldError id="signup-name-error">{error}</FieldError>
-      <button type="submit" className={cn(primaryButtonClass, "mt-5")}>
-        Create account <ArrowRight className="size-4" />
-      </button>
-    </form>
-  );
-}
-
-function DoneStep({ account, isNew }: { account: Account; isNew: boolean }) {
+function DoneStep({ name }: { name: string }) {
   useEffect(() => {
     const id = window.setTimeout(closeLogin, 1200);
     return () => window.clearTimeout(id);
@@ -465,10 +238,13 @@ function DoneStep({ account, isNew }: { account: Account; isNew: boolean }) {
   return (
     <div className="flex min-h-72 flex-col items-center justify-center text-center" aria-live="polite">
       <CheckCircle2 className="size-12 text-success" />
-      <DialogTitle className="mt-4 text-2xl">
-        {isNew ? "Welcome" : "Welcome back"}, {account.name.split(" ")[0]}
-      </DialogTitle>
-      <DialogDescription>{isNew ? "Your account is ready. Happy shopping!" : "You're signed in."}</DialogDescription>
+      <DialogTitle className="mt-4 text-2xl">Welcome back, {name.split(" ")[0]}</DialogTitle>
+      <DialogDescription>You&apos;re signed in.</DialogDescription>
     </div>
   );
 }
+
+/* Multi-step OTP & Profile onboarding commented out while using dummy logins:
+function OtpStep(...) { ... }
+function ProfileStep(...) { ... }
+*/

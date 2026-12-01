@@ -1,18 +1,12 @@
-import { PRODUCT_IMAGES as IMG } from "@/data/products";
-import type { CategorySlug, SubCategory, Testimonial } from "@/types";
+import type { Testimonial } from "@/types";
 
-export const categories: { slug: CategorySlug; label: string }[] = [
-  { slug: "electronics", label: "Electronics" },
-  { slug: "appliances", label: "Appliances" },
-  { slug: "clothing", label: "Fashion" },
-  { slug: "merchandise", label: "Home & Lifestyle" },
-];
+// Static storefront content. The catalogue itself (super categories 6 = Electronics and
+// 7 = Merchandise, their categories, products and brands) comes from the DealBerg products API.
 
 export const navLinks = [
-  { label: "Electronics", href: "/shop?category=electronics" },
-  { label: "Appliances", href: "/shop?category=appliances" },
-  { label: "Fashion", href: "/shop?category=clothing" },
-  { label: "Home & Lifestyle", href: "/shop?category=merchandise" },
+  { label: "Electronics", href: "/shop?super=6" },
+  { label: "Merchandise", href: "/shop?super=7" },
+  { label: "All products", href: "/shop" },
   { label: "Brands", href: "/#brands" },
 ];
 
@@ -21,21 +15,6 @@ export const announcements = [
   "Genuine products from top brands, at better prices",
   "Free delivery on orders above ₹499",
   "Pay your way · UPI, cards or cash on delivery",
-];
-
-export const subCategories: SubCategory[] = [
-  { label: "Mobiles", category: "electronics", image: IMG.iphoneBack, query: "mobiles" },
-  { label: "Laptops", category: "electronics", image: IMG.laptopDesk, query: "laptops" },
-  { label: "TVs", category: "electronics", image: IMG.tvSamsung, query: "tvs" },
-  { label: "Audio", category: "electronics", image: IMG.headphonesYellow, query: "audio" },
-  { label: "Refrigerators", category: "appliances", image: IMG.fridgeRetro, query: "refrigerators" },
-  { label: "Washers", category: "appliances", image: IMG.washerFront, query: "washers" },
-  { label: "Kitchen", category: "appliances", image: IMG.standMixer, query: "kitchen" },
-  { label: "Sneakers", category: "clothing", image: IMG.sneakerRed, query: "sneakers" },
-  { label: "Clothing", category: "clothing", image: IMG.teeWhite, query: "clothing" },
-  { label: "Watches", category: "clothing", image: IMG.watchLeather, query: "watches" },
-  { label: "Home Decor", category: "merchandise", image: IMG.pendantLamp, query: "decor" },
-  { label: "Bed & Bath", category: "merchandise", image: IMG.bedGrey, query: "bed" },
 ];
 
 export const budgetTiles = [

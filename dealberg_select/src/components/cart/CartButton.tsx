@@ -7,26 +7,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { getProduct } from "@/data/products";
 import { useSession } from "@/lib/auth";
 import { removeFromCart, useCart } from "@/lib/cart";
-import { formatINR, unsplash } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 import { openLogin } from "@/lib/login-modal";
-import { useApprovedPrices } from "@/lib/challenges";
-import { unitPrice } from "@/lib/pricing";
 
 export function CartButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const lines = useCart();
-  const approved = useApprovedPrices();
+  const { summary } = useCart();
   const session = useSession();
 
-  const items = lines.flatMap((l) => {
-    const product = getProduct(l.productId);
-    return product ? [{ product, qty: l.qty, unitPrice: Math.min(unitPrice(product), approved[product.id] ?? Infinity) }] : [];
-  });
-  const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const items = summary.lines;
+  const subtotal = summary.subtotal;
 
   const checkout = () => {
     setOpen(false);
@@ -66,35 +59,30 @@ export function CartButton() {
           </div>
         ) : (
           <ul className="flex-1 divide-y divide-line overflow-y-auto px-5">
-            {items.map(({ product, qty, unitPrice }) => (
-              <li key={product.id} className="flex gap-3 py-4">
-                <Link href={`/product/${product.id}`} onClick={() => setOpen(false)} className="shrink-0">
-                  <Image
-                    src={unsplash(product.images[0], 160)}
-                    alt=""
-                    width={64}
-                    height={64}
-                    loading="eager"
-                    className="size-16 rounded-lg object-cover"
-                  />
-                </Link>
+            {items.map((line) => (
+              <li key={line.key} className="flex gap-3 py-4">
+                <LineLink href={line.href} onClick={() => setOpen(false)} className="shrink-0">
+                  {line.image && (
+                    <Image src={line.image} alt="" width={64} height={64} loading="eager" className="size-16 rounded-lg object-cover" />
+                  )}
+                </LineLink>
                 <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/product/${product.id}`}
-                    onClick={() => setOpen(false)}
-                    className="line-clamp-2 text-sm font-medium text-ink hover:text-brand"
-                  >
-                    {product.name}
-                  </Link>
+                  <LineLink href={line.href} onClick={() => setOpen(false)} className="line-clamp-2 text-sm font-medium text-ink hover:text-brand">
+                    {line.name}
+                  </LineLink>
                   <p className="mt-1 text-xs text-ink/55">
-                    {qty} × {formatINR(unitPrice)}
+                    {line.qty} × {formatINR(line.unitPrice)}
                   </p>
-                  <p className="mt-1 font-heading text-sm font-semibold text-ink">{formatINR(qty * unitPrice)}</p>
+                  {line.issue ? (
+                    <p className="mt-1 text-xs font-medium text-sale">{issueText(line.issue)}</p>
+                  ) : (
+                    <p className="mt-1 font-heading text-sm font-semibold text-ink">{formatINR(line.lineTotal)}</p>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => removeFromCart(product.id)}
-                  aria-label={`Remove ${product.name}`}
+                  onClick={() => void removeFromCart(line)}
+                  aria-label={`Remove ${line.name}`}
                   className="grid size-8 shrink-0 place-items-center rounded-full text-ink/40 transition hover:bg-sale-soft hover:text-sale"
                 >
                   <Trash2 className="size-4" />
@@ -132,3 +120,12 @@ export function CartButton() {
     </Sheet>
   );
 }
+
+/** A link when the product has a page in the local catalogue, plain text otherwise. */
+export function LineLink({ href, ...props }: { href: string | null } & Omit<React.ComponentProps<typeof Link>, "href">) {
+  if (!href) return <span className={props.className}>{props.children}</span>;
+  return <Link href={href} {...props} />;
+}
+
+export const issueText = (issue: string) =>
+  issue === "UNAVAILABLE" ? "No longer available — remove to continue" : issue === "OUT_OF_STOCK" ? "Out of stock — remove to continue" : "Not enough stock — reduce the quantity";

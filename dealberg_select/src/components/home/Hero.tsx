@@ -4,6 +4,7 @@ import { ArrowRight, PlayCircle } from "lucide-react";
 
 import { MemberPricingNote } from "@/components/MemberPricingNote";
 import { HeroBanner } from "@/components/home/HeroBanner";
+import { heroBanners } from "@/data/hero-banners";
 import { openTour } from "@/lib/tour";
 
 export function Hero() {
@@ -75,7 +76,7 @@ export function Hero() {
           </dl>
         </div>
 
-        <HeroBanner />
+        <HeroBanner slides={heroBanners} />
       </div>
     </section>
   );

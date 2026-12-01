@@ -1,17 +1,21 @@
 "use client";
 
-import { ChevronDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
 
 import { LoginButton } from "@/components/auth/LoginButton";
-import { initials, signOut, useSession } from "@/lib/auth";
+import { initials, type Session, signOut, useSession } from "@/lib/auth";
 
 const ACCOUNT_LINKS = [
   { href: "/account", label: "My profile", icon: UserRound },
   { href: "/account#challenges", label: "My price challenges", icon: Sparkles },
   { href: "/account#orders", label: "My orders", icon: Package },
 ];
+
+/** Org admins also get "My organisation": a dashboard of their org's activity, plus employee management. */
+const linksFor = (session: Session) =>
+  session.role === "ORG_ADMIN" ? [...ACCOUNT_LINKS, { href: "/organisation", label: "My organisation", icon: Building2 }] : ACCOUNT_LINKS;
 
 export function UserMenu() {
   const session = useSession();
@@ -53,11 +57,11 @@ export function UserMenu() {
             <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
             <p className="truncate text-xs text-ink/55">{session.email}</p>
             <p className="mt-2 inline-flex rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink/70">
-              DealBerg member
+              {session.organization ? `${session.organization.name} member` : "DealBerg member"}
             </p>
           </div>
           <div className="my-1 h-px bg-line" />
-          {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+          {linksFor(session).map(({ href, label, icon: Icon }) => (
             <Popover.Close key={href} asChild>
               <Link
                 href={href}
@@ -70,7 +74,7 @@ export function UserMenu() {
           <div className="my-1 h-px bg-line" />
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => void signOut()}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
           >
             <LogOut className="size-4 text-ink/50" /> Sign out
@@ -107,7 +111,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
         </div>
       </div>
       <div className="mt-4 space-y-1">
-        {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+        {linksFor(session).map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -121,7 +125,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
       <button
         type="button"
         onClick={() => {
-          signOut();
+          void signOut();
           onNavigate();
         }}
         className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line text-sm font-semibold text-ink transition hover:bg-surface"

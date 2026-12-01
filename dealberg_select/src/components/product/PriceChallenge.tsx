@@ -42,6 +42,8 @@ export function PriceChallenge({ product, qty }: { product: Product; qty: number
     const challenge = submitChallenge({
       userEmail: session.email,
       productId: product.id,
+      productName: product.name,
+      productImage: product.image,
       quantity: clampQty(product, qty),
       ourUnitPrice,
       competitorUrl: url.trim(),
