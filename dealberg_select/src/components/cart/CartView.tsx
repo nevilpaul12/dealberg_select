@@ -6,8 +6,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { issueText, LineLink } from "@/components/cart/CartButton";
+import { OfferTag } from "@/components/product/OfferTag";
 import { OrderSummary } from "@/components/cart/OrderSummary";
 import { QtyStepper } from "@/components/cart/QtyStepper";
+import { ChallengeOnly } from "@/components/ChallengeOnly";
 import { useSession } from "@/lib/auth";
 import { clearCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
@@ -31,15 +33,15 @@ export function CartView() {
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-[28px] font-bold tracking-tight text-ink md:text-4xl">Your cart</h1>
+          <h1 className="font-heading text-4xl font-extrabold leading-tight text-ink [font-stretch:118%] md:text-5xl">Your cart</h1>
           {ready && summary.lines.length > 0 && (
-            <p className="mt-1 text-sm text-ink/60">
+            <p className="mt-1 text-sm text-ink/70">
               {summary.units} {summary.units === 1 ? "item" : "items"}
             </p>
           )}
         </div>
         {ready && summary.lines.length > 0 && (
-          <button type="button" onClick={() => void clearCart()} className="text-sm font-medium text-ink/55 hover:text-sale">
+          <button type="button" onClick={() => void clearCart()} className="text-sm font-medium text-ink/70 hover:text-sale">
             Clear cart
           </button>
         )}
@@ -48,17 +50,17 @@ export function CartView() {
       {!ready ? (
         <div className="mt-8 h-64 animate-pulse rounded-2xl bg-surface" />
       ) : summary.lines.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-line px-6 py-16 text-center">
+        <div className="mt-8 rounded-2xl border border-dashed border-line px-6 py-16 text-center">
           <span className="mx-auto grid size-16 place-items-center rounded-full bg-surface">
-            <ShoppingBag className="size-7 text-ink/35" />
+            <ShoppingBag className="size-7 text-ink/70" />
           </span>
           <h2 className="mt-5 font-heading text-xl font-bold text-ink">Your cart is empty</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-ink/60">
+          <p className="mx-auto mt-2 max-w-sm text-sm text-ink/70">
             Browse electronics, fashion and lifestyle picks from top brands.
           </p>
           <Link
             href="/shop"
-            className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-deep"
+            className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-deep"
           >
             Start shopping <ArrowRight className="size-4" />
           </Link>
@@ -77,7 +79,7 @@ export function CartView() {
                 <div className="flex gap-4">
                   <LineLink href={line.href} className="shrink-0">
                     {line.image ? (
-                      <Image src={line.image} alt="" width={112} height={112} className="size-24 rounded-xl bg-surface object-cover md:size-28" />
+                      <Image src={line.image} alt="" width={112} height={112} className="size-24 rounded-xl bg-white object-contain md:size-28" />
                     ) : (
                       <span className="block size-24 rounded-xl bg-surface md:size-28" />
                     )}
@@ -85,10 +87,10 @@ export function CartView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/45">
-                          {[line.brandName, line.categoryLabel].filter(Boolean).join(" · ")}
+                        <p className="text-sm font-medium text-ink/70">
+                          {[line.brandName, line.categoryLabel].filter(Boolean).join(", ")}
                         </p>
-                        <LineLink href={line.href} className="mt-0.5 block font-medium text-ink hover:text-brand">
+                        <LineLink href={line.href} className="mt-0.5 block font-medium text-ink underline-offset-4 hover:underline">
                           {line.name}
                         </LineLink>
                       </div>
@@ -96,16 +98,17 @@ export function CartView() {
                         type="button"
                         onClick={() => void removeFromCart(line)}
                         aria-label={`Remove ${line.name}`}
-                        className="grid size-9 shrink-0 place-items-center rounded-full text-ink/40 transition hover:bg-sale-soft hover:text-sale"
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-sale-soft hover:text-sale"
                       >
                         <Trash2 className="size-4" />
                       </button>
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-heading text-lg font-bold text-ink">{formatINR(line.unitPrice)}</span>
-                      {line.mrp > line.unitPrice && <span className="text-xs text-ink/40 line-through">{formatINR(line.mrp)}</span>}
+                      <span className="price text-2xl font-bold text-ink">{formatINR(line.unitPrice)}</span>
+                      {line.mrp > line.unitPrice && <span className="text-xs text-ink/70 line-through">{formatINR(line.mrp)}</span>}
                     </div>
+                    {line.offer && <OfferTag offer={line.offer} price={line.unitPrice} className="mt-1.5" />}
                     {line.issue && <p className="mt-1 text-xs font-medium text-sale">{issueText(line.issue)}</p>}
 
                     <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
@@ -118,12 +121,12 @@ export function CartView() {
                         />
                       </div>
                       <div className="sm:text-right">
-                        <p className="text-[11px] text-ink/55">
+                        <p className="text-xs text-ink/70">
                           {line.qty} × {formatINR(line.unitPrice)}
                         </p>
                         <p className="font-heading text-base font-semibold text-ink">{formatINR(line.lineTotal)}</p>
                         {line.mrpTotal > line.lineTotal && (
-                          <p className="text-[11px] text-success">Saving {formatINR(line.mrpTotal - line.lineTotal)}</p>
+                          <p className="text-xs text-success">Saving {formatINR(line.mrpTotal - line.lineTotal)}</p>
                         )}
                       </div>
                     </div>
@@ -131,6 +134,7 @@ export function CartView() {
                 </div>
               </li>
             ))}
+            <ChallengeOnly>
             <li>
               <Link
                 href="/#challenge"
@@ -140,19 +144,20 @@ export function CartView() {
                 Found any of these cheaper elsewhere? Open the product and challenge the price before you order.
               </Link>
             </li>
+            </ChallengeOnly>
           </ul>
 
-          <div className="lg:sticky lg:top-24 lg:self-start">
+          <div className="lg:sticky lg:top-32 lg:self-start">
             <OrderSummary summary={summary}>
               <button
                 type="button"
                 onClick={proceed}
                 disabled={!canCheckout}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {session ? "Proceed to checkout" : "Log in to checkout"} <ArrowRight className="size-4" />
               </button>
-              <Link href="/shop" className="mt-3 block text-center text-sm font-medium text-ink/60 hover:text-ink">
+              <Link href="/shop" className="mt-3 block text-center text-sm font-medium text-ink/70 hover:text-ink">
                 Continue shopping
               </Link>
             </OrderSummary>
@@ -175,13 +180,13 @@ export function CheckoutSteps({ current }: { current: 1 | 2 | 3 }) {
             <span
               className={
                 state === "todo"
-                  ? "grid size-6 place-items-center rounded-full border border-line text-ink/40"
+                  ? "grid size-6 place-items-center rounded-full border border-line text-ink/70"
                   : "grid size-6 place-items-center rounded-full bg-ink text-white"
               }
             >
               {state === "done" ? "✓" : n}
             </span>
-            <span className={state === "todo" ? "text-ink/40" : "text-ink"}>{label}</span>
+            <span className={state === "todo" ? "text-ink/70" : "text-ink"}>{label}</span>
             {n < steps.length && <span className="h-px w-6 bg-line sm:w-10" aria-hidden />}
           </li>
         );

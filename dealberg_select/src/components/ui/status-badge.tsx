@@ -4,7 +4,7 @@ const tones = {
   pending: { wrap: "bg-gold-soft text-gold ring-gold/15", dot: "bg-gold" },
   success: { wrap: "bg-success/10 text-success ring-success/15", dot: "bg-success" },
   info: { wrap: "bg-surface-2 text-ink/70 ring-line", dot: "bg-ink/50" },
-  muted: { wrap: "bg-surface-2 text-ink/50 ring-line", dot: "bg-ink/30" },
+  muted: { wrap: "bg-surface-2 text-ink/70 ring-line", dot: "bg-ink/30" },
 } as const;
 
 /** Pill status label; `live` adds a pulsing dot for in-progress states. */

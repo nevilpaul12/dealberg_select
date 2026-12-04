@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "DealBerg Select API",
-    "description": "All endpoints of the DealBerg Select Next.js backend (src/app/api).\n\n**Setup**\n1. Run the app: `npm run dev` (baseUrl defaults to http://localhost:3000).\n2. Auth \u2192 *Request login code*, then *Verify login code*. In development the code is returned as `devCode` and saved automatically to `{{otpCode}}`.\n3. The session is an httpOnly cookie (`dbs_session`). Postman's cookie jar stores it and sends it on every request.\n\n**Roles**: EMPLOYEE (shopper), ORG_ADMIN (own organisation's users), SUPER_ADMIN (everything). Log in as `{{adminEmail}}` for the Admin folders. Logging in again replaces the cookie.\n\n**Responses**: `{ data, meta? }` on success, `{ error: { code, message, details? } }` on failure. Ids and money are strings (\"42\", \"64990.00\").\n\n**Products** come from the DealBerg products API (PRODUCTS_URL). `{{productId}}` is that API's product id.",
+    "description": "All endpoints of the DealBerg Select Next.js backend (src/app/api).\n\n**Setup**\n1. Run the app: `npm run dev` (baseUrl defaults to http://localhost:3000).\n2. Auth → *Request login code*, then *Verify login code*. In development the code is returned as `devCode` and saved automatically to `{{otpCode}}`.\n3. The session is an httpOnly cookie (`dbs_access` for 15 minutes, `dbs_refresh` for 7 days). Postman's cookie jar stores it and sends it on every request.\n\n**Roles**: EMPLOYEE (shopper), ORG_ADMIN (own organisation's users), SUPER_ADMIN (everything). Log in as `{{adminEmail}}` for the Admin folders. Logging in again replaces the cookie.\n\n**Responses**: `{ data, meta? }` on success, `{ error: { code, message, details? } }` on failure. Ids and money are strings (\"42\", \"64990.00\").\n\n**Products** come from the DealBerg products API (PRODUCTS_URL). `{{productId}}` is that API's product id.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -47,6 +47,26 @@
     },
     {
       "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "teamId",
+      "value": ""
+    },
+    {
+      "key": "catalogId",
+      "value": ""
+    },
+    {
+      "key": "challengeId",
+      "value": ""
+    },
+    {
+      "key": "reimbursementId",
+      "value": ""
+    },
+    {
+      "key": "couponId",
       "value": ""
     }
   ],
@@ -325,7 +345,7 @@
                 "me"
               ]
             },
-            "description": "Any subset of: firstName, lastName, phone (normalised to +91\u2026; can't be removed), gender (MALE | FEMALE | OTHER | PREFER_NOT_TO_SAY), dob (YYYY-MM-DD), profilePic (URL). Phone already in use \u2192 409.",
+            "description": "Any subset of: firstName, lastName, phone (normalised to +91…; can't be removed), gender (MALE | FEMALE | OTHER | PREFER_NOT_TO_SAY), dob (YYYY-MM-DD), profilePic (URL). Phone already in use → 409.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Ananya\",\n  \"lastName\": \"Iyer\",\n  \"phone\": \"98765 43210\",\n  \"gender\": \"FEMALE\",\n  \"dob\": \"1995-08-21\"\n}",
@@ -426,7 +446,7 @@
                 }
               ]
             },
-            "description": "Returns `{ products, total, page, size, brands }`. sort: featured | price-asc | price-desc | discount | new. size \u2264 100. `brands` = brand counts for the current scope (for filters). Untick/tick params as needed."
+            "description": "Returns `{ products, total, page, size, brands }`. sort: featured | price-asc | price-desc | discount | new. size ≤ 100. `brands` = brand counts for the current scope (for filters). Untick/tick params as needed."
           },
           "event": [
             {
@@ -447,7 +467,7 @@
     },
     {
       "name": "Addresses",
-      "description": "The signed-in user's address book. Other people's addresses \u2192 404.",
+      "description": "The signed-in user's address book. Other people's addresses → 404.",
       "item": [
         {
           "name": "List my addresses",
@@ -643,7 +663,7 @@
                 "cart"
               ]
             },
-            "description": "Already in cart \u2192 quantity increases. Max 99 per item; more than in stock \u2192 409; unknown product \u2192 404.",
+            "description": "Already in cart → quantity increases. Max 99 per item; more than in stock → 409; unknown product → 404.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
@@ -751,7 +771,7 @@
                 "orders"
               ]
             },
-            "description": "paymentMethod: COD | UPI | CARD. Empties the cart. Items unavailable / short on stock \u2192 409 with `details.items`.",
+            "description": "paymentMethod: COD | UPI | CARD. Empties the cart. Items unavailable / short on stock → 409 with `details.items`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shippingAddressId\": \"{{addressId}}\",\n  \"paymentMethod\": \"COD\",\n  \"notes\": \"Call before delivery\"\n}",
@@ -906,7 +926,7 @@
                 "{{orderNumber}}"
               ]
             },
-            "description": "By order number (DBS-20261123-XXXXX) or numeric id. Someone else's order \u2192 404."
+            "description": "By order number (DBS-20261123-XXXXX) or numeric id. Someone else's order → 404."
           }
         },
         {
@@ -932,8 +952,8 @@
       ]
     },
     {
-      "name": "Admin \u00b7 Orders",
-      "description": "SUPER_ADMIN only \u2014 log in with the admin requests first.",
+      "name": "Admin · Orders",
+      "description": "SUPER_ADMIN only — log in with the admin requests first.",
       "item": [
         {
           "name": "All orders (filters)",
@@ -1000,10 +1020,44 @@
                 "status"
               ]
             },
-            "description": "Order: PENDING\u2192CONFIRMED|CANCELLED, CONFIRMED\u2192PROCESSING|CANCELLED, PROCESSING\u2192SHIPPED|CANCELLED, SHIPPED\u2192DELIVERED, DELIVERED\u2192RETURNED.\nPayment: PENDING\u2192PAID|FAILED, FAILED\u2192PAID|PENDING, PAID\u2192REFUNDED.\nInvalid jump \u2192 409 with `details.allowed`. Send either field or both.",
+            "description": "Order: PENDING→CONFIRMED|CANCELLED, CONFIRMED→PROCESSING|CANCELLED, PROCESSING→SHIPPED|CANCELLED, SHIPPED→DELIVERED, DELIVERED→RETURNED.\nPayment: PENDING→PAID|FAILED, FAILED→PAID|PENDING, PAID→REFUNDED.\nInvalid jump → 409 with `details.allowed`. Send either field or both.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"paymentStatus\": \"PAID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Record tracking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderNumber}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderNumber}}",
+                "status"
+              ]
+            },
+            "description": "Can be sent together with status: SHIPPED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"carrier\": \"Delhivery\",\n  \"trackingNumber\": \"DL123\",\n  \"trackingUrl\": \"https://www.example.com/track/DL123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1015,7 +1069,7 @@
       ]
     },
     {
-      "name": "Admin \u00b7 Organizations",
+      "name": "Admin · Organizations",
       "description": "SUPER_ADMIN (an ORG_ADMIN can GET their own organisation and its domains).",
       "item": [
         {
@@ -1086,7 +1140,7 @@
                 "organizations"
               ]
             },
-            "description": "size: MICRO | SMALL | MEDIUM | LARGE | ENTERPRISE. category: TECHNOLOGY | FINANCE | HEALTHCARE | MANUFACTURING | RETAIL | EDUCATION | GOVERNMENT | OTHER. The first domain becomes primary. A domain owned by another org \u2192 409.",
+            "description": "size: MICRO | SMALL | MEDIUM | LARGE | ENTERPRISE. category: TECHNOLOGY | FINANCE | HEALTHCARE | MANUFACTURING | RETAIL | EDUCATION | GOVERNMENT | OTHER. The first domain becomes primary. A domain owned by another org → 409.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Zeta Labs\",\n  \"size\": \"SMALL\",\n  \"category\": \"TECHNOLOGY\",\n  \"gstin\": \"29ABCDE1234F1Z5\",\n  \"email\": \"hr@zeta.example\",\n  \"domains\": [\n    \"zeta.example\"\n  ],\n  \"address\": {\n    \"type\": \"WORK\",\n    \"line1\": \"12 Residency Rd\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"pincode\": \"560025\"\n  }\n}",
@@ -1187,7 +1241,7 @@
                 "status"
               ]
             },
-            "description": "PENDING\u2192ACTIVE|REJECTED, ACTIVE\u2192SUSPENDED, SUSPENDED\u2192ACTIVE, REJECTED\u2192PENDING. Suspending blocks its users immediately.",
+            "description": "PENDING→ACTIVE|REJECTED, ACTIVE→SUSPENDED, SUSPENDED→ACTIVE, REJECTED→PENDING. Suspending blocks its users immediately.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"INACTIVE\"\n}",
@@ -1215,7 +1269,7 @@
                 "{{orgId}}"
               ]
             },
-            "description": "Only if it has no users (otherwise 409 \u2014 suspend it instead)."
+            "description": "Only if it has no users (otherwise 409 — suspend it instead)."
           }
         },
         {
@@ -1310,8 +1364,8 @@
       ]
     },
     {
-      "name": "Admin \u00b7 Users",
-      "description": "SUPER_ADMIN (all users) or ORG_ADMIN (own organisation only; others \u2192 404).",
+      "name": "Admin · Users",
+      "description": "SUPER_ADMIN (all users) or ORG_ADMIN (own organisation only; others → 404).",
       "item": [
         {
           "name": "List users",
@@ -1395,7 +1449,7 @@
                 "users"
               ]
             },
-            "description": "**phone is required** here. role: EMPLOYEE | ORG_ADMIN | SUPER_ADMIN (SUPER_ADMIN must have no orgId; ORG_ADMIN can't create one). Email must be on one of the org's domains. Duplicate email/phone \u2192 409.",
+            "description": "**phone is required** here. role: EMPLOYEE | ORG_ADMIN | SUPER_ADMIN (SUPER_ADMIN must have no orgId; ORG_ADMIN can't create one). Email must be on one of the org's domains. Duplicate email/phone → 409.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"New\",\n  \"lastName\": \"Hire\",\n  \"email\": \"new.hire@ibm.com\",\n  \"phone\": \"98111 11114\",\n  \"role\": \"EMPLOYEE\",\n  \"orgId\": \"{{orgId}}\",\n  \"joiningDate\": \"2026-11-01\"\n}",
@@ -1490,6 +1544,1276 @@
               ]
             },
             "description": "Soft delete (isActive=false); they're signed out on their next request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin · Teams",
+      "description": "SUPER_ADMIN (all organisations) or ORG_ADMIN (own organisation only; others → 404).",
+      "item": [
+        {
+          "name": "List teams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams"
+              ]
+            },
+            "description": "With member counts. SUPER_ADMIN can add ?orgId=."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data[0] && res.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"teamId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams"
+              ]
+            },
+            "description": "orgId is required for SUPER_ADMIN; leave it out as ORG_ADMIN. Same name (ignoring case) → 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Finance\",\n  \"orgId\": \"{{orgId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"teamId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get team",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Rename team",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Finance & Accounts\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add members",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            },
+            "description": "Up to 200 people. All must be active and in the team's organisation, or nobody is added (400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"{{userId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users?teamId={{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "teamId",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "People in the team. Use notInTeamId for people who aren't."
+          }
+        },
+        {
+          "name": "Remove member",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}/members/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}",
+                "members",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Delete team",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teams/{{teamId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams",
+                "{{teamId}}"
+              ]
+            },
+            "description": "The people stay in the organisation."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin · Catalogs (offers)",
+      "description": "ORG_ADMIN: own company's catalogs (the company pays). SUPER_ADMIN: DealBerg's catalogs (DealBerg pays); reads every company's, can't change them.",
+      "item": [
+        {
+          "name": "List catalogs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs"
+              ]
+            },
+            "description": "SUPER_ADMIN can add ?owner=DEALBERG or ?owner=COMPANY and ?orgId=."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data[0] && res.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"catalogId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create company catalog (as ORG_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs"
+              ]
+            },
+            "description": "audience: { everyone: true } for the whole company, or teamIds and/or userIds. limit is optional; period: MONTH | QUARTER | HALF_YEAR | YEAR. benefit: {type:\"DISCOUNT\",percent}, {type:\"COUPON\",couponId} or {type:\"NONE\"} (default). startsOn: today if left out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Diwali offers\",\n  \"startsOn\": \"2026-12-01\",\n  \"endsOn\": \"2026-12-31\",\n  \"limit\": {\n    \"quantity\": 2,\n    \"period\": \"MONTH\"\n  },\n  \"audience\": {\n    \"teamIds\": [\n      \"{{teamId}}\"\n    ]\n  },\n  \"benefit\": {\n    \"type\": \"DISCOUNT\",\n    \"percent\": 10\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"catalogId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create DealBerg catalog (as SUPER_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs"
+              ]
+            },
+            "description": "audience: { everyone: true } for every company, or orgIds. benefit: {type:\"DISCOUNT\",percent}, {type:\"COUPON\",couponId} or {type:\"NONE\"} (default). startsOn: today if left out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DealBerg launch offer\",\n  \"audience\": {\n    \"orgIds\": [\n      \"{{orgId}}\"\n    ]\n  },\n  \"benefit\": {\n    \"type\": \"DISCOUNT\",\n    \"percent\": 10\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"catalogId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get catalog",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs/{{catalogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs",
+                "{{catalogId}}"
+              ]
+            },
+            "description": "With its products."
+          }
+        },
+        {
+          "name": "Update catalog",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs/{{catalogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs",
+                "{{catalogId}}"
+              ]
+            },
+            "description": "Any field. audience replaces the whole audience; limit: null removes the limit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove product",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs/{{catalogId}}/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs",
+                "{{catalogId}}",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Add or remove many products (e.g. a category)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs/{{catalogId}}/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs",
+                "{{catalogId}}",
+                "products"
+              ]
+            },
+            "description": "Up to 1,000 each way, all or nothing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"add\": [\"{{productId}}\"],\n  \"remove\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Set the company's overall limit",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{orgId}}"
+              ]
+            },
+            "description": "Across all of the company's own catalogs. null = no limit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purchaseLimit\": {\n    \"quantity\": 5,\n    \"period\": \"YEAR\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete catalog",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogs/{{catalogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogs",
+                "{{catalogId}}"
+              ]
+            },
+            "description": "Refused (409) once someone has ordered through it."
+          }
+        },
+        {
+          "name": "My catalogs (any signed-in person)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/catalogs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "catalogs"
+              ]
+            },
+            "description": "What the home page shows: each catalog with its first 12 products."
+          }
+        },
+        {
+          "name": "My catalog, with products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/catalogs/{{catalogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "catalogs",
+                "{{catalogId}}"
+              ]
+            },
+            "description": "?page=0&size=48. 404 if the person can't see it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "description": "The signed-in employee's own.",
+      "item": [
+        {
+          "name": "My wallet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/wallet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "wallet"
+              ]
+            },
+            "description": "Balance and last 50 movements."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Price challenges",
+      "description": "Employees raise them; SUPER_ADMIN (pricing team) answers.",
+      "item": [
+        {
+          "name": "Submit challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges"
+              ]
+            },
+            "description": "One open challenge per product.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1,\n  \"competitorUrl\": \"https://www.example.com/product/1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"challengeId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My challenges / pricing queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges?status=SUBMITTED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "SUBMITTED"
+                }
+              ]
+            },
+            "description": "SUPER_ADMIN sees everyone's, most urgent first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data[0] && res.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"challengeId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw (employee)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/{{challengeId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                "{{challengeId}}",
+                "withdraw"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read their page (SUPER_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/{{challengeId}}/read-page",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                "{{challengeId}}",
+                "read-page"
+              ]
+            },
+            "description": "Reads the competitor link (price, name, stock) only if the site's robots.txt allows bots. Never opens private addresses. Saves nothing.\n\noutcome: FOUND | NO_PRICE | NOT_ALLOWED (robots.txt) | REFUSED (site blocked us) | FAILED"
+          }
+        },
+        {
+          "name": "Approve (SUPER_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/{{challengeId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                "{{challengeId}}",
+                "review"
+              ]
+            },
+            "description": "The price must be lower than the one challenged.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"APPROVE\",\n  \"price\": 900,\n  \"validHours\": 48\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject (SUPER_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/{{challengeId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                "{{challengeId}}",
+                "review"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"REJECT\",\n  \"reason\": \"Different model\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2-hour promise metrics (SUPER_ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/challenges/metrics?days=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "challenges",
+                "metrics"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin · Billing & reports",
+      "description": "ORG_ADMIN: own company. SUPER_ADMIN: add orgId.",
+      "item": [
+        {
+          "name": "Monthly statement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/billing/statement?month=2026-12&orgId={{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "statement"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-12"
+                },
+                {
+                  "key": "orgId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            },
+            "description": "What the company owes DealBerg. Not a tax invoice."
+          }
+        },
+        {
+          "name": "Report per employee and team",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/summary?from=2026-12&to=2026-12&orgId={{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12"
+                },
+                {
+                  "key": "orgId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Transaction log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/transactions?orgId={{orgId}}&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "orgId",
+                  "value": "{{orgId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Company cashback and BYOD rules",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{orgId}}"
+              ]
+            },
+            "description": "cashback: null turns it off. byod.mode: OFF | FULL | MAX_AMOUNT | PERCENT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cashback\": {\n    \"percent\": 2,\n    \"max\": 1000\n  },\n  \"byod\": {\n    \"mode\": \"MAX_AMOUNT\",\n    \"value\": 20000\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reimbursements (BYOD)",
+      "description": "Employee: own. ORG_ADMIN: decides for their company, not their own claim.",
+      "item": [
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reimbursements?status=REQUESTED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reimbursements"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REQUESTED"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data[0] && res.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"reimbursementId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reimbursements/{{reimbursementId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reimbursements",
+                "{{reimbursementId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reimbursements/{{reimbursementId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reimbursements",
+                "{{reimbursementId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJECTED\",\n  \"note\": \"Not an approved device\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mark as paid",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reimbursements/{{reimbursementId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reimbursements",
+                "{{reimbursementId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PAID\",\n  \"reference\": \"PAYROLL-2026-12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coupons",
+      "description": "ORG_ADMIN: own company's (the company pays). SUPER_ADMIN: DealBerg's (DealBerg pays); reads every company's, can't change them. Each employee can use a coupon once.",
+      "item": [
+        {
+          "name": "List coupons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data[0] && res.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"couponId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create coupon",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons"
+              ]
+            },
+            "description": "startsOn defaults to today. expiresOn is included. maxDiscount: most rupees off per order (optional). orgIds (SUPER_ADMIN only): the companies it is for; leave out for every company. minTotal: what the products must cost before the coupon (optional). catalogIds: only those catalogs' products; null = every product.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New year\",\n  \"code\": \"NEWYEAR10\",\n  \"discountPercent\": 10,\n  \"startsOn\": \"2026-12-02\",\n  \"expiresOn\": \"2099-12-31\",\n  \"maxDiscount\": 500,\n  \"minTotal\": 1000,\n  \"catalogIds\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  { const v = res.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"couponId\", String(v)); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get coupon",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/{{couponId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "{{couponId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Update coupon",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/{{couponId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "{{couponId}}"
+              ]
+            },
+            "description": "name, discountPercent, maxDiscount and minTotal (null = none), catalogIds (null = every product), startsOn, expiresOn, isActive; SUPER_ADMIN: orgIds (null = every company). The code can't change.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete coupon",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/{{couponId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "{{couponId}}"
+              ]
+            },
+            "description": "Refused (409) once someone has ordered with it."
+          }
+        },
+        {
+          "name": "Preview my cart with a coupon (employee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "preview"
+              ]
+            },
+            "description": "Send items to price those instead of the cart. To use it, add couponCode when placing the order.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"NEWYEAR10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]

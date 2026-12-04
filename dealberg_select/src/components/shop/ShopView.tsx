@@ -6,7 +6,7 @@
 // shop appears instantly. After that, every filter change asks /api/catalog/products for the
 // matching page — the browser never downloads the whole catalogue.
 
-import { ChevronRight, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, Loader2, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -118,13 +118,13 @@ export function ShopView({
   return (
     <div className="px-5 py-8 md:px-10 md:py-12 xl:px-16">
       <nav aria-label="Breadcrumb">
-        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/55">
+        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/70">
           <li>
             <Link href="/" className="hover:text-ink">
               Home
             </Link>
           </li>
-          <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+          <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
           <li>
             <button type="button" onClick={() => update({ super: "all", category: null, brands: [] })} className="hover:text-ink">
               Shop
@@ -132,7 +132,7 @@ export function ShopView({
           </li>
           {activeSuper && (
             <>
-              <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+              <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
               <li>
                 <button type="button" onClick={() => update({ category: null, brands: [] })} className={cn("hover:text-ink", !activeCategory && "font-medium text-ink")}>
                   {activeSuper.name}
@@ -142,7 +142,7 @@ export function ShopView({
           )}
           {activeCategory && (
             <>
-              <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+              <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
               <li aria-current="page" className="font-medium text-ink">
                 {activeCategory.name}
               </li>
@@ -153,23 +153,12 @@ export function ShopView({
 
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-heading text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">{title}</h1>
-          <p className="mt-1 flex items-center gap-2 text-sm text-ink/55" aria-live="polite">
+          <h1 className="font-heading text-3xl font-extrabold text-ink [font-stretch:120%] md:text-5xl">{title}</h1>
+          <p className="mt-1 flex items-center gap-2 text-sm text-ink/70" aria-live="polite">
             {total} {total === 1 ? "product" : "products"}
             {loading && <Loader2 className="size-3.5 animate-spin" aria-label="Updating results" />}
           </p>
         </div>
-        <label className="relative w-full sm:w-72">
-          <span className="sr-only">Search within results</span>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink/40" aria-hidden />
-          <input
-            type="search"
-            value={f.q}
-            onChange={(e) => update({ q: e.target.value })}
-            placeholder="Search products, brands…"
-            className="h-10 w-full rounded-full border border-line bg-surface pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-ink/30 focus:bg-white focus:ring-4 focus:ring-ink/5"
-          />
-        </label>
       </div>
 
       {/* Super category tabs */}
@@ -184,12 +173,12 @@ export function ShopView({
               aria-selected={active}
               onClick={() => update({ super: t.id, category: null, brands: [] })}
               className={cn(
-                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition",
-                active ? "border-ink bg-ink text-white" : "border-line text-ink/70 hover:border-ink/25 hover:text-ink"
+                "inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition",
+                active ? "border-brand bg-brand text-white" : "border-line text-ink hover:border-brand hover:text-brand"
               )}
             >
               {t.name}
-              <span className={cn("text-xs", active ? "text-white/60" : "text-ink/40")}>{t.count}</span>
+              <span className={cn("text-xs", active ? "text-white/75" : "text-ink/70")}>{t.count}</span>
             </button>
           );
         })}
@@ -206,12 +195,9 @@ export function ShopView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => update({ category: active ? null : c.id, brands: [] })}
-                className={cn(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition",
-                  active ? "bg-brand text-white" : "bg-surface text-ink/70 ring-1 ring-line hover:text-ink"
-                )}
+                className={cn("inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-base font-semibold transition-colors", active ? "bg-ink text-white" : "bg-surface-2 text-ink hover:bg-line")}
               >
-                {c.name} <span className={active ? "text-white/70" : "text-ink/40"}>{c.productCount}</span>
+                {c.name} <span className="price font-medium">{c.productCount}</span>
               </button>
             );
           })}
@@ -220,7 +206,7 @@ export function ShopView({
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:block">
-          <div className="sticky top-24">{renderPanel()}</div>
+          <div className="sticky top-32">{renderPanel()}</div>
         </aside>
 
         <div className="min-w-0">
@@ -230,11 +216,11 @@ export function ShopView({
               <SheetTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium text-ink transition hover:border-ink/25 lg:hidden"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-ink transition hover:border-ink/25 lg:hidden"
                 >
                   <SlidersHorizontal className="size-4" /> Filters
                   {chips.length > 0 && (
-                    <span className="grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[11px] leading-5 text-white">{chips.length}</span>
+                    <span className="grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-xs leading-5 text-white">{chips.length}</span>
                   )}
                 </button>
               </SheetTrigger>
@@ -245,7 +231,7 @@ export function ShopView({
                   <button
                     type="button"
                     onClick={() => setFiltersOpen(false)}
-                    className="h-11 w-full rounded-full bg-ink text-sm font-medium text-white transition hover:bg-brand-deep"
+                    className="h-11 w-full rounded-lg bg-brand text-sm font-medium text-white transition hover:bg-brand-deep"
                   >
                     Show {total} {total === 1 ? "product" : "products"}
                   </button>
@@ -261,21 +247,21 @@ export function ShopView({
                 className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-medium text-ink/80 ring-1 ring-line transition hover:bg-surface-2"
                 aria-label={`Remove filter ${c.label}`}
               >
-                {c.label} <X className="size-3.5 text-ink/45" />
+                {c.label} <X className="size-3.5 text-ink/70" />
               </button>
             ))}
             {chips.length > 1 && (
-              <button type="button" onClick={clearAll} className="text-xs font-medium text-ink/55 underline-offset-2 hover:text-ink hover:underline">
+              <button type="button" onClick={clearAll} className="text-xs font-medium text-ink/70 underline-offset-2 hover:text-ink hover:underline">
                 Clear all
               </button>
             )}
 
-            <label className="ml-auto flex items-center gap-2 text-sm text-ink/55">
+            <label className="ml-auto flex items-center gap-2 text-sm text-ink/70">
               Sort by
               <select
                 value={f.sort}
                 onChange={(e) => update({ sort: e.target.value })}
-                className="h-10 rounded-full border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
+                className="h-10 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
               >
                 {SORTS.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -293,13 +279,13 @@ export function ShopView({
           )}
 
           {items.length === 0 && !loading ? (
-            <div className="mt-10 rounded-3xl border border-dashed border-line px-6 py-16 text-center">
+            <div className="mt-10 rounded-2xl border border-dashed border-line px-6 py-16 text-center">
               <p className="font-semibold text-ink">No products match these filters</p>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">Try removing a filter or searching for something else.</p>
+              <p className="mx-auto mt-1 max-w-sm text-sm text-ink/70">Try removing a filter or searching for something else.</p>
               <button
                 type="button"
                 onClick={() => update({ super: "all", category: null, brands: [], price: null, max: null, discount: 0, q: "" })}
-                className="mt-5 inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-deep"
+                className="mt-5 inline-flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-deep"
               >
                 Show all products
               </button>
@@ -319,11 +305,11 @@ export function ShopView({
                     type="button"
                     onClick={() => void loadMore()}
                     disabled={loadingMore}
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-6 text-sm font-medium text-ink transition hover:border-ink hover:bg-ink hover:text-white disabled:opacity-60"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-line px-6 text-sm font-medium text-ink transition hover:border-brand hover:bg-brand hover:text-white disabled:opacity-60"
                   >
                     {loadingMore && <Loader2 className="size-4 animate-spin" />} Load more
                   </button>
-                  <p className="text-xs text-ink/45">
+                  <p className="text-xs text-ink/70">
                     Showing {items.length} of {total}
                   </p>
                 </div>
@@ -360,7 +346,7 @@ function FilterPanel({
       <div className={cn("flex items-center justify-between", inDrawer && !hasFilters && "hidden")}>
         <p className={cn("text-sm font-semibold text-ink", inDrawer && "sr-only")}>Filters</p>
         {hasFilters && (
-          <button type="button" onClick={onClear} className="text-xs font-medium text-ink/55 hover:text-ink hover:underline">
+          <button type="button" onClick={onClear} className="text-xs font-medium text-ink/70 hover:text-ink hover:underline">
             Clear all
           </button>
         )}
@@ -368,13 +354,13 @@ function FilterPanel({
 
       {brandOptions.length > 0 && (
         <fieldset>
-          <legend className="mb-3 text-xs font-medium uppercase tracking-[0.14em] text-ink/45">Brand</legend>
+          <legend className="mb-3 text-xs font-medium text-ink/70">Brand</legend>
           <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
             {brandOptions.map((b) => (
               <label key={b.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-sm text-ink/80 hover:bg-surface">
-                <input type="checkbox" checked={f.brands.includes(b.id)} onChange={() => onToggleBrand(b.id)} className="size-4 rounded accent-ink" />
+                <input type="checkbox" checked={f.brands.includes(b.id)} onChange={() => onToggleBrand(b.id)} className="size-4 rounded accent-brand" />
                 <span className="flex-1 truncate">{b.name}</span>
-                <span className="text-xs text-ink/40">{b.count}</span>
+                <span className="text-xs text-ink/70">{b.count}</span>
               </label>
             ))}
           </div>
@@ -382,7 +368,7 @@ function FilterPanel({
       )}
 
       <fieldset>
-        <legend className="mb-3 text-xs font-medium uppercase tracking-[0.14em] text-ink/45">Price</legend>
+        <legend className="mb-3 text-xs font-medium text-ink/70">Price</legend>
         <div className="space-y-1">
           {[{ id: null as string | null, label: "Any price" }, ...PRICE_RANGES].map((r) => (
             <label key={r.id ?? "any"} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-sm text-ink/80 hover:bg-surface">
@@ -391,17 +377,17 @@ function FilterPanel({
                 name={inDrawer ? "price-drawer" : "price"}
                 checked={f.price === r.id && (r.id !== null || f.max === null)}
                 onChange={() => onPrice(r.id)}
-                className="size-4 accent-ink"
+                className="size-4 accent-brand"
               />
               {r.label}
             </label>
           ))}
-          {f.max !== null && <p className="px-1.5 pt-1 text-xs text-ink/50">Showing items up to {formatINR(f.max)}</p>}
+          {f.max !== null && <p className="px-1.5 pt-1 text-xs text-ink/70">Showing items up to {formatINR(f.max)}</p>}
         </div>
       </fieldset>
 
       <fieldset>
-        <legend className="mb-3 text-xs font-medium uppercase tracking-[0.14em] text-ink/45">Discount</legend>
+        <legend className="mb-3 text-xs font-medium text-ink/70">Discount</legend>
         <div className="space-y-1">
           {[0, ...DISCOUNTS].map((d) => (
             <label key={d} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-sm text-ink/80 hover:bg-surface">
@@ -410,7 +396,7 @@ function FilterPanel({
                 name={inDrawer ? "discount-drawer" : "discount"}
                 checked={f.discount === d}
                 onChange={() => onDiscount(d)}
-                className="size-4 accent-ink"
+                className="size-4 accent-brand"
               />
               {d === 0 ? "Any discount" : `${d}% off or more`}
             </label>

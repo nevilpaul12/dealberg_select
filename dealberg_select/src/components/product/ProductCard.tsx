@@ -1,31 +1,28 @@
 "use client";
 
-import { Check, Heart, Plus, Sparkles } from "lucide-react";
+import { Check, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { OfferTag } from "@/components/product/OfferTag";
 import { addToCart as addLineToCart } from "@/lib/cart";
 import { discountPercent, formatINR } from "@/lib/format";
+import { useCanChallenge } from "@/lib/challenges";
 import { cn } from "@/lib/utils";
 import type { Product, ProductBadge } from "@/types";
 
-const badgeTone: Record<ProductBadge, string> = {
-  NEW: "bg-ink text-white",
-  "LIMITED STOCK": "bg-sale text-white",
-};
-
-const badgeLabel: Record<ProductBadge, string> = {
-  NEW: "New",
-  "LIMITED STOCK": "Limited stock",
+const badges: Record<ProductBadge, { label: string; tone: string }> = {
+  NEW: { label: "New", tone: "bg-ink text-white" },
+  "LIMITED STOCK": { label: "Few left", tone: "bg-sale text-white" },
 };
 
 export function ProductCard({ product }: { product: Product }) {
-  const [wishlisted, setWishlisted] = useState(false);
   const [added, setAdded] = useState(false);
   const price = product.price;
   const off = discountPercent(price, product.mrp);
   const soldOut = product.stock <= 0;
+  const canChallenge = useCanChallenge();
   // A few catalogue images are missing on S3; if the hover image fails, just don't use it.
   const [secondBroken, setSecondBroken] = useState(false);
   const second = secondBroken ? undefined : product.images[1];
@@ -38,17 +35,14 @@ export function ProductCard({ product }: { product: Product }) {
 
   return (
     <article className="group relative flex h-full flex-col">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-surface ring-1 ring-black/[0.04]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-inset ring-line">
         {product.image && (
           <Image
             src={product.image}
             alt={product.name}
             fill
             sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 60vw"
-            className={cn(
-              "bg-white object-contain p-4 transition duration-700 ease-out group-hover:scale-[1.04]",
-              second && "group-hover:opacity-0"
-            )}
+            className={cn("object-contain p-5 transition-opacity duration-300", second && "group-hover:opacity-0", soldOut && "opacity-50")}
           />
         )}
         {second && (
@@ -59,84 +53,61 @@ export function ProductCard({ product }: { product: Product }) {
             fill
             onError={() => setSecondBroken(true)}
             sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 60vw"
-            className="scale-[1.04] bg-white object-contain p-4 opacity-0 transition duration-700 ease-out group-hover:scale-100 group-hover:opacity-100"
+            className="object-contain p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           />
         )}
-        {product.badge && (
-          <span
-            className={cn(
-              "absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur",
-              badgeTone[product.badge]
-            )}
-          >
-            {badgeLabel[product.badge]}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => setWishlisted((w) => !w)}
-          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-          aria-pressed={wishlisted}
-          className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full bg-white/90 text-ink backdrop-blur transition hover:bg-white"
-        >
-          <Heart className={cn("size-4 transition", wishlisted && "fill-sale text-sale")} />
-        </button>
-        {off > 0 && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-sale backdrop-blur">
-            −{off}%
+        {(soldOut || product.badge) && (
+          <span className={cn("absolute left-3 top-3 rounded-md px-2 py-1 text-xs font-semibold", soldOut ? "bg-white text-sale" : badges[product.badge!].tone)}>
+            {soldOut ? "Out of stock" : badges[product.badge!].label}
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col px-1 pt-4">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/45">{product.brand?.name ?? product.category.name}</p>
-        <h3 className="line-clamp-2 min-h-10 text-sm font-medium leading-5 text-ink">
-          <Link href={`/product/${product.id}`} className="after:absolute after:inset-0 hover:underline hover:underline-offset-4">
+      <div className="flex flex-1 flex-col pt-3">
+        {product.offer && <OfferTag offer={product.offer} price={price} className="mb-2" />}
+        <h3 className="line-clamp-2 min-h-11 text-base font-medium leading-snug text-ink [font-stretch:100%] [letter-spacing:0]">
+          <Link href={`/product/${product.id}`} className="after:absolute after:inset-0 underline-offset-4 group-hover:underline">
             {product.name}
           </Link>
         </h3>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <div className="min-w-0">
-            <p className="flex flex-wrap items-baseline gap-x-1.5">
-              <span className="font-heading text-lg font-semibold tracking-tight text-ink">{formatINR(price)}</span>
-            </p>
-            <p className="mt-0.5 text-xs text-ink/45">
-              {soldOut ? (
-                <span className="font-medium text-sale">Out of stock</span>
-              ) : off > 0 ? (
-                <>
-                  <span className="line-through">{formatINR(product.mrp)}</span> · {off}% off
-                </>
-              ) : (
-                "Inclusive of GST"
-              )}
-            </p>
-          </div>
+        <p className="mt-0.5 truncate text-sm text-ink/70">{product.brand?.name ?? product.category.name}</p>
+        <div className="mt-auto pt-2">
+          <p className="price flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-bold text-ink">{formatINR(price)}</span>
+            {off > 0 && (
+              <>
+                <span className="text-sm text-ink/70 line-through">
+                  <span className="sr-only">MRP </span>
+                  {formatINR(product.mrp)}
+                </span>
+                <span className="text-sm font-semibold text-success">{off}% off</span>
+              </>
+            )}
+          </p>
           <button
             type="button"
             onClick={() => void addToCart()}
             disabled={soldOut}
-            aria-label={added ? `${product.name} added to cart` : "Add to cart"}
+            aria-label={added ? `${product.name} added to cart` : `Add ${product.name} to cart`}
             className={cn(
-              "relative z-10 grid size-10 shrink-0 place-items-center rounded-full transition",
-              added ? "bg-success text-white" : "bg-ink text-white hover:scale-105 hover:bg-brand-deep disabled:bg-ink/20 disabled:hover:scale-100"
+              "relative z-10 mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border-2 text-base font-semibold transition-colors",
+              added ? "border-success bg-success text-white" : "border-brand text-brand hover:bg-brand hover:text-white disabled:border-line disabled:bg-transparent disabled:text-ink/60",
             )}
           >
-            {added ? <Check className="size-4" /> : <Plus className="size-4" />}
+            {added ? <Check className="size-4" /> : <ShoppingBag className="size-4" />}
+            {added ? "Added" : "Add to cart"}
           </button>
+          {/* Opens the product page at its price-challenge form. z-10 lifts it above the card's link. */}
+          {!soldOut && canChallenge && (
+            <Link
+              href={`/product/${product.id}#challenge`}
+              aria-label={`Challenge the price of ${product.name}`}
+              className="relative z-10 mt-1 flex h-9 items-center justify-center rounded-lg text-sm font-medium text-ink/75 underline decoration-line decoration-2 underline-offset-4 hover:text-brand hover:decoration-brand"
+            >
+              Found it cheaper?
+            </Link>
+          )}
         </div>
-        {/* Opens the product page at its price-challenge form (#challenge), so the full flow
-            (sign-in check, link validation, confirmation) lives in one place. relative z-10 lifts it
-            above the title link's full-card click area. */}
-        {!soldOut && (
-          <Link
-            href={`/product/${product.id}#challenge`}
-            aria-label={`Challenge the price of ${product.name}`}
-            className="relative z-10 mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-line text-xs font-medium text-ink transition hover:border-ink hover:bg-ink hover:text-white"
-          >
-            <Sparkles className="size-3.5" /> Challenge price
-          </Link>
-        )}
       </div>
     </article>
   );

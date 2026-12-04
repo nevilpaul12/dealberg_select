@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ChallengeOnly } from "@/components/ChallengeOnly";
 import { MemberPriceTag } from "@/components/MemberPricingNote";
+import { OfferTag } from "@/components/product/OfferTag";
 import { PriceChallenge } from "@/components/product/PriceChallenge";
 import { addToCart } from "@/lib/cart";
 import { discountPercent, formatINR } from "@/lib/format";
@@ -27,7 +29,9 @@ export function ProductExperience({ product }: { product: ProductDetail }) {
         <Gallery product={product} />
         <PurchasePanel product={product} qty={qty} onQtyChange={setQty} />
       </div>
-      <PriceChallenge product={product} qty={qty} />
+      <ChallengeOnly>
+        <PriceChallenge product={product} qty={qty} />
+      </ChallengeOnly>
     </>
   );
 }
@@ -43,8 +47,8 @@ function Gallery({ product }: { product: ProductDetail }) {
   };
 
   return (
-    <div className="lg:sticky lg:top-24 lg:self-start">
-      <div className="relative aspect-square overflow-hidden rounded-3xl bg-white ring-1 ring-line">
+    <div className="lg:sticky lg:top-32 lg:self-start">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-white ring-1 ring-inset ring-line">
         {images.map((img, i) => (
           <Image
             key={img}
@@ -55,12 +59,12 @@ function Gallery({ product }: { product: ProductDetail }) {
             loading={i === 0 ? "eager" : "lazy"}
             fetchPriority={i === 0 ? "high" : "auto"}
             onError={() => markBroken(img)}
-            className={cn("object-contain p-6 transition duration-500", i === active ? "opacity-100" : "opacity-0")}
+            className={cn("object-contain p-8 transition-opacity duration-300 md:p-12", i === active ? "opacity-100" : "opacity-0")}
           />
         ))}
         {product.badge && (
-          <span className={cn("absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wider", badgeTone[product.badge])}>
-            {product.badge}
+          <span className={cn("absolute left-4 top-4 rounded-md px-2.5 py-1.5 text-sm font-semibold", badgeTone[product.badge])}>
+            {product.badge === "NEW" ? "New" : "Few left"}
           </span>
         )}
       </div>
@@ -121,7 +125,7 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
         {product.brand && (
           <Link
             href={`/brand/${product.brand.id}`}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:border-ink/40 hover:shadow-sm"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-base font-semibold text-ink transition-colors hover:border-brand hover:text-brand"
             aria-label={`More from ${product.brand.name}`}
           >
             {product.brand.logo && <Image src={product.brand.logo} alt="" width={20} height={20} className="size-5 rounded object-contain" />}
@@ -130,39 +134,40 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
         )}
         <Link
           href={`/shop?category=${product.category.id}`}
-          className="text-xs font-semibold uppercase tracking-[0.16em] text-ink/45 hover:text-ink"
+          className="rounded-lg bg-surface-2 px-3 py-2 text-base font-semibold text-ink"
         >
           {product.category.name}
         </Link>
       </div>
-      <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight tracking-tight text-ink md:text-4xl">{product.name}</h1>
-      {product.sku && <p className="mt-2 text-xs text-ink/45">SKU {product.sku}</p>}
+      <h1 className="mt-4 font-heading text-[26px] font-bold leading-tight text-ink [font-stretch:104%] md:text-[34px]">{product.name}</h1>
+      {product.sku && <p className="mt-2 text-xs text-ink/70">SKU {product.sku}</p>}
 
       {/* Price */}
-      <div className="mt-6 rounded-2xl border border-line p-5">
+      <div className="mt-6 rounded-2xl bg-surface p-5 md:p-7">
         <MemberPriceTag className="mb-3" />
+        {product.offer && <OfferTag offer={product.offer} price={price} detailed className="mb-4" />}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-heading text-4xl font-bold tracking-tight text-ink">{formatINR(price)}</span>
+          <span className="price text-5xl font-extrabold leading-none text-ink md:text-6xl">{formatINR(price)}</span>
           {off > 0 && (
             <>
-              <span className="text-base text-ink/40 line-through">{formatINR(product.mrp)}</span>
-              <span className="rounded-full bg-sale-soft px-2.5 py-1 text-xs font-semibold text-sale">{off}% off MRP</span>
+              <span className="price text-xl text-ink/70 line-through">{formatINR(product.mrp)}</span>
+              <span className="text-lg font-semibold text-success">{off}% off MRP</span>
             </>
           )}
         </div>
-        <p className="mt-1 text-xs text-ink/55">
+        <p className="mt-1 text-xs text-ink/70">
           Inclusive of {product.taxRate}% GST
-          {soldOut ? " · " : ""}
+          {soldOut ? ". " : ""}
           {soldOut && <span className="font-semibold text-sale">Out of stock</span>}
         </p>
 
         {/* Quantity + total */}
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-5">
           <div>
-            <label htmlFor="qty" className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/50">
+            <label htmlFor="qty" className="text-xs font-semibold  text-ink/70">
               Quantity
             </label>
-            <div className="mt-2 flex h-11 items-center rounded-full border border-line">
+            <div className="mt-2 flex h-11 w-fit items-center rounded-lg border border-line bg-white">
               <button
                 type="button"
                 aria-label="Decrease quantity"
@@ -171,7 +176,7 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
                   setDraft(null);
                   onQtyChange(clamp(qty - 1));
                 }}
-                className="grid size-11 place-items-center rounded-full text-ink transition hover:bg-surface disabled:text-ink/25 disabled:hover:bg-transparent"
+                className="grid size-11 place-items-center rounded-lg text-ink transition hover:bg-surface disabled:text-ink/25 disabled:hover:bg-transparent"
               >
                 <Minus className="size-4" />
               </button>
@@ -193,18 +198,18 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
                   setDraft(null);
                   onQtyChange(clamp(qty + 1));
                 }}
-                className="grid size-11 place-items-center rounded-full text-ink transition hover:bg-surface disabled:text-ink/25"
+                className="grid size-11 place-items-center rounded-lg text-ink transition hover:bg-surface disabled:text-ink/25"
               >
                 <Plus className="size-4" />
               </button>
             </div>
           </div>
           <div className="sm:text-right">
-            <p className="text-xs text-ink/55">
-              Total · {qty} × {formatINR(price)}
+            <p className="text-xs text-ink/70">
+              {qty} × {formatINR(price)}
             </p>
-            <p className="font-heading text-lg font-semibold text-ink">{formatINR(total)}</p>
-            {savings > 0 && <p className="text-xs font-medium text-success">You save {formatINR(savings)} vs MRP</p>}
+            <p className="price text-2xl font-bold text-ink">{formatINR(total)}</p>
+            {savings > 0 && <p className="text-sm font-semibold text-success">You save {formatINR(savings)} vs MRP</p>}
           </div>
         </div>
 
@@ -215,8 +220,8 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
             onClick={() => void add()}
             disabled={soldOut}
             className={cn(
-              "flex h-12 items-center justify-center gap-2 rounded-full border text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-line disabled:text-ink/30 disabled:hover:bg-transparent",
-              added ? "border-success bg-success text-white" : "border-ink text-ink hover:bg-ink hover:text-white"
+              "flex h-13 items-center justify-center gap-2 rounded-lg border-2 text-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:border-line disabled:text-ink/30 disabled:hover:bg-transparent",
+              added ? "border-success bg-success text-white" : "border-brand text-brand hover:bg-brand hover:text-white"
             )}
           >
             {added ? (
@@ -233,7 +238,7 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
             type="button"
             onClick={orderNow}
             disabled={soldOut}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-13 items-center justify-center gap-2 rounded-lg bg-brand text-lg font-semibold text-white transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Zap className="size-4" /> Order now
           </button>
@@ -243,26 +248,36 @@ function PurchasePanel({ product, qty, onQtyChange }: { product: ProductDetail; 
         </p>
       </div>
 
-      <a
-        href="#challenge"
-        className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-navy px-5 py-4 text-white transition hover:bg-[#13274f]"
-      >
-        <span>
-          <span className="block font-heading text-[15px] font-semibold">Better deal anywhere? Challenge it.</span>
-          <span className="block text-xs text-white/65">Paste a link to a lower price elsewhere — answer within 2 hours.</span>
-        </span>
-        <span className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-semibold text-ink">Challenge</span>
-      </a>
+      {/* Phones: price and buttons stay in reach while reading. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-line bg-white px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden">
+        <span className="price mr-auto text-2xl font-bold text-ink">{formatINR(total)}</span>
+        <button type="button" onClick={() => void add()} disabled={soldOut} className="h-11 rounded-lg border-2 border-brand px-4 text-base font-semibold text-brand disabled:border-line disabled:text-ink/60">
+          {added ? "Added" : "Add to cart"}
+        </button>
+        <button type="button" onClick={orderNow} disabled={soldOut} className="h-11 rounded-lg bg-brand px-4 text-base font-semibold text-white disabled:opacity-40">
+          Order now
+        </button>
+      </div>
 
-      <ul className="mt-6 grid gap-3 text-sm text-ink/70 sm:grid-cols-2">
+      <ChallengeOnly>
+        <a href="#challenge" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border-2 border-line px-5 py-4 transition-colors hover:border-brand">
+          <span>
+            <span className="block text-lg font-bold text-ink">Found it cheaper?</span>
+            <span className="block text-base text-ink/75">Paste the link and get an answer within 2 hours.</span>
+          </span>
+          <span className="shrink-0 text-base font-semibold text-brand underline underline-offset-4">Challenge</span>
+        </a>
+      </ChallengeOnly>
+
+      <ul className="mt-6 grid gap-3 text-base text-ink/80 sm:grid-cols-2">
         <li className="flex items-center gap-2.5">
-          <ShieldCheck className="size-4 text-brand" /> Secure payments · UPI, cards & COD
+          <ShieldCheck className="size-5 text-brand" /> Pay by UPI, card or cash
         </li>
         <li className="flex items-center gap-2.5">
-          <Truck className="size-4 text-brand" /> Ships in 2–4 days
+          <Truck className="size-5 text-brand" /> Ships in 2–4 days
         </li>
         <li className="flex items-center gap-2.5">
-          <BadgeCheck className="size-4 text-brand" /> 100% genuine products
+          <BadgeCheck className="size-5 text-brand" /> Genuine products
         </li>
       </ul>
     </div>

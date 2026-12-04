@@ -1,21 +1,11 @@
 // Proxy (called "middleware" before Next.js 16) runs BEFORE a page renders.
-// Currently checks the dummy login cookie; the 15m/7d dual-token check is commented out below.
+// An optimistic check only: no valid refresh token → back to the home page with the login modal.
+// It also renews an expired access token, so pages keep working for the 7-day session.
+// Shopping pages are open to guests, but show a signed-in person their own prices, so their token
+// is renewed there as well.
+// The real check (is this user still active?) happens in src/server/auth/guards.ts.
 import { NextResponse, type NextRequest } from "next/server";
 
-import { DUMMY_SESSION_COOKIE } from "@/server/auth/jwt";
-
-export async function proxy(req: NextRequest) {
-  if (req.cookies.get(DUMMY_SESSION_COOKIE)?.value) return NextResponse.next();
-
-  const url = req.nextUrl.clone();
-  url.pathname = "/";
-  url.search = "";
-  url.searchParams.set("login", "1");
-  url.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
-  return NextResponse.redirect(url);
-}
-
-/*
 import {
   ACCESS_COOKIE,
   ACCESS_TTL_SECONDS,
@@ -26,9 +16,13 @@ import {
   verifyRefreshToken,
 } from "@/server/auth/jwt";
 
+const PROTECTED = ["/account", "/catalogs", "/orders", "/checkout", "/organisation"];
+const needsLogin = (path: string) => PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+
 export async function proxy(req: NextRequest) {
   const refresh = await verifyRefreshToken(req.cookies.get(REFRESH_COOKIE)?.value);
   if (!refresh) {
+    if (!needsLogin(req.nextUrl.pathname)) return NextResponse.next();
     const url = req.nextUrl.clone();
     url.pathname = "/";
     url.search = "";
@@ -66,8 +60,20 @@ export async function proxy(req: NextRequest) {
   });
   return res;
 }
-*/
 
 export const config = {
-  matcher: ["/account/:path*", "/orders/:path*", "/checkout/:path*", "/organisation/:path*"],
+  matcher: [
+    // Sign-in required (keep in step with PROTECTED)
+    "/account/:path*",
+    "/catalogs/:path*",
+    "/orders/:path*",
+    "/checkout/:path*",
+    "/organisation/:path*",
+    // Open to guests
+    "/",
+    "/shop/:path*",
+    "/product/:path*",
+    "/brand/:path*",
+    "/api/catalog/:path*",
+  ],
 };

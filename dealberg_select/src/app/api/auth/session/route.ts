@@ -1,11 +1,5 @@
-// GET /api/auth/session — "who am I?" for the storefront's first paint.
-// Dual-token refresh fallback is commented out while using dummy logins.
-import { getCurrentUser } from "@/server/auth/guards";
-import { ok, route } from "@/server/http";
-
-export const GET = route(async () => ok(await getCurrentUser()));
-
-/*
+// GET /api/auth/session — "who am I?" for the storefront's first paint (null for a guest).
+// Renews the access token if only the refresh token is still valid.
 import { cookies } from "next/headers";
 
 import { getCurrentUser, loadActiveUserById } from "@/server/auth/guards";
@@ -32,4 +26,3 @@ export const GET = route(async () => {
   }
   return ok(null);
 });
-*/

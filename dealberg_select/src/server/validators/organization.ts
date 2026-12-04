@@ -4,6 +4,7 @@ import { OrgCategory, OrgSize, OrgStatus } from "@/generated/prisma/enums";
 
 import { addressFields } from "./address";
 import { atLeastOneField, emailField, idField, NOTHING_TO_UPDATE, paginationQuery, urlOrPathField } from "./common";
+import { byodField, cashbackField, limitField } from "./offer-catalog";
 
 /** "@IBM.com " → "ibm.com". Must look like a hostname with at least one dot. */
 export const domainField = z
@@ -61,6 +62,9 @@ export const updateOrganizationSchema = z
     name: orgFields.name.optional(),
     /** Must be one of this org's own domains. */
     primaryDomainId: idField.optional(),
+    purchaseLimit: limitField.optional(),
+    cashback: cashbackField.optional(),
+    byod: byodField.optional(),
     /** Creates the org's address, or updates it if one exists. */
     address: addressFields.optional(),
   })
@@ -84,6 +88,10 @@ export const orgAdminUpdateOrganizationSchema = z
     email: orgFields.email,
     logoUrl: orgFields.logoUrl,
     address: addressFields.optional(),
+    /** Most units one person may buy through the org's own catalogs per period; null = no limit. */
+    purchaseLimit: limitField.optional(),
+    cashback: cashbackField.optional(),
+    byod: byodField.optional(),
   })
   .strict()
   .refine(atLeastOneField, NOTHING_TO_UPDATE);

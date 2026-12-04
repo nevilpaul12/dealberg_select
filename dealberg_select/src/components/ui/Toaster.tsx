@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
 export function Toaster() {
   const toast = useToast();
   return (
-    <div aria-live="assertive" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4">
+    <div aria-live="assertive" className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] md:bottom-4 flex justify-center px-4">
       {toast && (
         <div
           key={toast.id}
           role="alert"
           className={cn(
-            "pointer-events-auto flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)] animate-in fade-in-0 slide-in-from-bottom-2",
+            "pointer-events-auto flex max-w-md items-start gap-3 rounded-lg px-4 py-3 text-base shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)] animate-in fade-in-0 slide-in-from-bottom-2",
             toast.tone === "error" ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-line"
           )}
         >

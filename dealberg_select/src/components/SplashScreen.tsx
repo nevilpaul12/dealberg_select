@@ -54,7 +54,7 @@ export function SplashScreen() {
           </motion.div>
 
           <motion.p
-            className="relative mt-6 text-xs font-medium uppercase tracking-[0.28em] text-ink/55"
+            className="relative mt-6 text-xs font-medium text-ink/70"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35, duration: 0.5 }}

@@ -111,15 +111,15 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
       {/* Header (the org name and tabs come from <OrgShell>) */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-heading text-xl font-semibold tracking-tight text-ink">Employees</h2>
-          <p className="mt-1 text-sm text-ink/55">
+          <h2 className="font-heading text-3xl font-extrabold leading-tight text-ink [font-stretch:118%]">Employees</h2>
+          <p className="mt-1 text-sm text-ink/70">
             {org.activeCount} active {org.activeCount === 1 ? "member" : "members"}
           </p>
         </div>
         <button
           type="button"
           onClick={() => setEditing("new")}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-brand-deep"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-deep"
         >
           <Plus className="size-4" /> Add employee
         </button>
@@ -138,7 +138,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
               onClick={() => navigate({ isActive: t.value })}
               className={cn(
                 "rounded-full px-4 py-1.5 text-sm font-medium transition",
-                filters.isActive === t.value ? "bg-white text-ink shadow-sm" : "text-ink/55 hover:text-ink",
+                filters.isActive === t.value ? "bg-white text-ink shadow-sm" : "text-ink/70 hover:text-ink",
               )}
             >
               {t.label}
@@ -164,7 +164,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-surface text-xs font-medium uppercase tracking-wider text-ink/45">
+              <thead className="bg-surface text-xs font-medium tracking-wider text-ink/70">
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="px-4 py-3 font-medium">Phone</th>
@@ -180,7 +180,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
                 {rows.map((e) => {
                   const isSelf = e.id === me.id;
                   return (
-                    <tr key={e.id} className={cn("transition-colors hover:bg-surface/60", !e.isActive && "text-ink/50")}>
+                    <tr key={e.id} className={cn("transition-colors hover:bg-surface/60", !e.isActive && "text-ink/70")}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft font-heading text-xs font-bold text-brand">
@@ -189,13 +189,13 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
                           <div className="min-w-0">
                             <p className="truncate font-medium text-ink">
                               {fullName(e)}
-                              {isSelf && <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink/60">You</span>}
+                              {isSelf && <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-sm font-medium text-ink/70">You</span>}
                             </p>
-                            <p className="truncate text-xs text-ink/55">{e.email}</p>
+                            <p className="truncate text-xs text-ink/70">{e.email}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 tabular-nums">{e.phone ? formatPhone(e.phone) : <span className="text-ink/35">—</span>}</td>
+                      <td className="px-4 py-3 tabular-nums">{e.phone ? formatPhone(e.phone) : <span className="text-ink/70">—</span>}</td>
                       <td className="px-4 py-3">
                         <span
                           className={cn(
@@ -209,7 +209,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
                       <td className="px-4 py-3">
                         {e.isActive ? <StatusBadge tone="success">Active</StatusBadge> : <StatusBadge tone="muted">Deactivated</StatusBadge>}
                       </td>
-                      <td className="px-4 py-3 text-ink/60">{formatDay(e.joiningDate ?? e.createdAt)}</td>
+                      <td className="px-4 py-3 text-ink/70">{formatDay(e.joiningDate ?? e.createdAt)}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1.5">
                           <IconButton label={`Edit ${fullName(e)}`} onClick={() => setEditing(e)}>
@@ -242,7 +242,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
 
       {/* Pagination */}
       {meta.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-sm text-ink/60">
+        <div className="mt-4 flex items-center justify-between text-sm text-ink/70">
           <p>
             Page {meta.page} of {meta.totalPages} · {meta.total} people
           </p>
@@ -251,7 +251,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
               type="button"
               disabled={meta.page <= 1}
               onClick={() => navigate({ page: meta.page - 1 })}
-              className="h-9 rounded-full border border-line px-4 font-medium text-ink transition hover:bg-surface disabled:opacity-40"
+              className="h-9 rounded-lg border border-line px-4 font-medium text-ink transition hover:bg-surface disabled:opacity-40"
             >
               Previous
             </button>
@@ -259,7 +259,7 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
               type="button"
               disabled={meta.page >= meta.totalPages}
               onClick={() => navigate({ page: meta.page + 1 })}
-              className="h-9 rounded-full border border-line px-4 font-medium text-ink transition hover:bg-surface disabled:opacity-40"
+              className="h-9 rounded-lg border border-line px-4 font-medium text-ink transition hover:bg-surface disabled:opacity-40"
             >
               Next
             </button>
@@ -298,7 +298,17 @@ export function EmployeesView({ me, org, rows, meta, filters }: Props) {
 // ───────────────────────── Pieces ─────────────────────────
 
 /** Waits until typing pauses (350 ms) before searching, so we don't hit the server on every key. */
-function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
+export function SearchBox({
+  initial,
+  onSearch,
+  label = "Search employees",
+  placeholder = "Search by name, email or phone",
+}: {
+  initial: string;
+  onSearch: (q: string) => void;
+  label?: string;
+  placeholder?: string;
+}) {
   const [value, setValue] = useState(initial);
   // useEffectEvent: always calls the latest onSearch without making it an effect dependency
   // (otherwise every re-render would restart the timer).
@@ -316,20 +326,20 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
 
   return (
     <label className="relative flex-1">
-      <span className="sr-only">Search employees</span>
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink/40" />
+      <span className="sr-only">{label}</span>
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink/70" />
       <input
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Search by name, email or phone"
+        placeholder={placeholder}
         className={cn(fieldClass, "pl-10")}
       />
     </label>
   );
 }
 
-function IconButton({
+export function IconButton({
   label,
   onClick,
   disabled,
@@ -350,7 +360,7 @@ function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "grid size-9 place-items-center rounded-full text-ink/55 transition hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent",
+        "grid size-9 place-items-center rounded-full text-ink/70 transition hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent",
         danger && "hover:bg-sale/10 hover:text-sale",
       )}
     >
@@ -362,13 +372,13 @@ function IconButton({
 function EmptyState({ filtered, onAdd }: { filtered: boolean; onAdd: () => void }) {
   return (
     <div className="px-6 py-16 text-center">
-      <Users className="mx-auto size-8 text-ink/30" />
+      <Users className="mx-auto size-8 text-ink/70" />
       <p className="mt-3 font-medium text-ink">{filtered ? "No one matches these filters" : "No employees yet"}</p>
-      <p className="mt-1 text-sm text-ink/55">
+      <p className="mt-1 text-sm text-ink/70">
         {filtered ? "Try a different search or clear the filters." : "Add your first employee to give them access to member prices."}
       </p>
       {!filtered && (
-        <button type="button" onClick={onAdd} className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-white">
+        <button type="button" onClick={onAdd} className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-5 text-sm font-medium text-white">
           <Plus className="size-4" /> Add employee
         </button>
       )}
@@ -491,7 +501,7 @@ function EmployeeFormDialog({
             </div>
             <div>
               <label htmlFor="emp-lastName" className={labelClass}>
-                Last name <span className="font-normal text-ink/40">(optional)</span>
+                Last name <span className="font-normal text-ink/70">(optional)</span>
               </label>
               <input {...fieldProps("lastName")} autoComplete="off" maxLength={50} />
               <FieldError id="emp-lastName-error">{errors.lastName}</FieldError>
@@ -510,7 +520,7 @@ function EmployeeFormDialog({
               placeholder={domains[0] ? `name@${domains[0]}` : undefined}
             />
             <FieldError id="emp-email-error">{errors.email}</FieldError>
-            {!isNew && !errors.email && <p className="mt-1.5 text-xs text-ink/45">Email can&apos;t be changed. It&apos;s how they sign in.</p>}
+            {!isNew && !errors.email && <p className="mt-1.5 text-xs text-ink/70">Email can&apos;t be changed. It&apos;s how they sign in.</p>}
           </div>
 
           <div>
@@ -531,11 +541,11 @@ function EmployeeFormDialog({
                 <option value="ORG_ADMIN">Admin</option>
               </select>
               <FieldError id="emp-role-error">{errors.role}</FieldError>
-              {isSelf && <p className="mt-1.5 text-xs text-ink/45">You can&apos;t change your own role.</p>}
+              {isSelf && <p className="mt-1.5 text-xs text-ink/70">You can&apos;t change your own role.</p>}
             </div>
             <div>
               <label htmlFor="emp-joiningDate" className={labelClass}>
-                Joining date <span className="font-normal text-ink/40">(optional)</span>
+                Joining date <span className="font-normal text-ink/70">(optional)</span>
               </label>
               <input {...fieldProps("joiningDate")} type="date" max={new Date().toISOString().slice(0, 10)} />
               <FieldError id="emp-joiningDate-error">{errors.joiningDate}</FieldError>
@@ -544,7 +554,7 @@ function EmployeeFormDialog({
 
           <div>
             <label htmlFor="emp-gender" className={labelClass}>
-              Gender <span className="font-normal text-ink/40">(optional)</span>
+              Gender <span className="font-normal text-ink/70">(optional)</span>
             </label>
             <select {...fieldProps("gender")}>
               <option value="">Not specified</option>
@@ -631,7 +641,7 @@ function DeactivateDialog({ employee, onClose, onDone }: { employee: EmployeeRow
             type="button"
             onClick={onClose}
             disabled={working}
-            className="h-11 rounded-full border border-line px-5 text-sm font-medium text-ink transition hover:bg-surface"
+            className="h-11 rounded-lg border border-line px-5 text-sm font-medium text-ink transition hover:bg-surface"
           >
             Cancel
           </button>
@@ -639,7 +649,7 @@ function DeactivateDialog({ employee, onClose, onDone }: { employee: EmployeeRow
             type="button"
             onClick={() => void confirm()}
             disabled={working}
-            className="h-11 rounded-full bg-sale px-5 text-sm font-semibold text-white transition hover:bg-sale/90 disabled:opacity-60"
+            className="h-11 rounded-lg bg-sale px-5 text-sm font-semibold text-white transition hover:bg-sale/90 disabled:opacity-60"
           >
             {working ? "Deactivating…" : "Deactivate"}
           </button>

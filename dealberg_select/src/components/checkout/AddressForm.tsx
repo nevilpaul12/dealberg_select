@@ -57,7 +57,7 @@ export function AddressForm({
             aria-checked={value.label === l}
             onClick={() => set("label", l)}
             className={cn(
-              "h-9 rounded-full border px-4 text-sm font-medium transition",
+              "h-9 rounded-lg border px-4 text-sm font-medium transition",
               value.label === l ? "border-brand bg-brand-soft text-brand" : "border-line text-ink/70 hover:border-ink/25"
             )}
           >
@@ -107,7 +107,7 @@ export function AddressForm({
       </div>
       <div>
         <label htmlFor={`${idPrefix}-line2`} className={labelClass}>
-          Landmark / area <span className="font-normal text-ink/45">(optional)</span>
+          Landmark / area <span className="font-normal text-ink/70">(optional)</span>
         </label>
         <input {...field("line2")} autoComplete="address-line2" value={value.line2} onChange={(e) => set("line2", e.target.value)} className={fieldClass} />
       </div>
@@ -129,7 +129,7 @@ export function AddressForm({
             autoComplete="address-level1"
             value={value.state}
             onChange={(e) => set("state", e.target.value)}
-            className={cn(fieldClass, !value.state && "text-ink/40")}
+            className={cn(fieldClass, !value.state && "text-ink/70")}
           >
             <option value="" disabled>
               Select state

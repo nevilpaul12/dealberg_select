@@ -2,7 +2,7 @@
 //
 // A Server Component: every number is computed on the server (src/server/services/org-dashboard.ts)
 // and arrives as finished HTML. Only the chart is a Client Component, because it reacts to hover.
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -42,8 +42,8 @@ export default async function OrganisationPage() {
   return (
     <OrgShell org={me.organization} active="overview">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-heading text-xl font-semibold tracking-tight text-ink">{monthLong(d.thisMonth)} at a glance</h2>
-        <p className="text-xs text-ink/45">Cancelled and returned orders aren&apos;t counted · India time</p>
+        <h2 className="font-heading text-3xl font-extrabold leading-tight text-ink [font-stretch:118%]">{monthLong(d.thisMonth)} at a glance</h2>
+        <p className="text-xs text-ink/70">Cancelled and returned orders aren&apos;t counted · India time</p>
       </div>
 
       {/* KPI row */}
@@ -63,11 +63,11 @@ export default async function OrganisationPage() {
       </div>
 
       {/* Chart */}
-      <section className="mt-6 min-w-0 rounded-2xl border border-line p-5" aria-labelledby="spend-title">
+      <section className="mt-6 min-w-0 rounded-2xl bg-surface p-6" aria-labelledby="spend-title">
         <h3 id="spend-title" className="font-medium text-ink">
           Spend by month
         </h3>
-        <p className="mt-0.5 text-xs text-ink/50">Last 6 months · {monthLong(d.thisMonth)} highlighted</p>
+        <p className="mt-0.5 text-xs text-ink/70">Last 6 months · {monthLong(d.thisMonth)} highlighted</p>
         <div className="mt-6">
           <SpendChart data={d.months} />
         </div>
@@ -79,11 +79,11 @@ export default async function OrganisationPage() {
           Recent orders
         </h3>
         {d.recentOrders.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-ink/50">No one in your organisation has ordered yet.</p>
+          <p className="px-5 py-10 text-center text-sm text-ink/70">No one in your organisation has ordered yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-wider text-ink/45">
+              <thead className="text-xs tracking-wider text-ink/70">
                 <tr>
                   <th className="px-5 py-2 font-medium">Employee</th>
                   <th className="px-3 py-2 font-medium">Order</th>
@@ -96,11 +96,11 @@ export default async function OrganisationPage() {
                   <tr key={o.id}>
                     <td className="px-5 py-3">
                       <p className="font-medium text-ink">{o.employee}</p>
-                      <p className="text-xs text-ink/50">{dayTime(o.placedAt)}</p>
+                      <p className="text-xs text-ink/70">{dayTime(o.placedAt)}</p>
                     </td>
                     <td className="px-3 py-3">
                       <p className="font-mono text-xs text-ink/70">{o.orderNumber}</p>
-                      <p className="text-xs text-ink/50">
+                      <p className="text-xs text-ink/70">
                         {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
                       </p>
                     </td>
@@ -146,10 +146,10 @@ function StatTile({
 }) {
   const Icon = delta?.direction === "up" ? ArrowUpRight : delta?.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <div className="flex flex-col rounded-2xl border border-line p-5">
-      <p className="text-sm text-ink/55">{label}</p>
-      <p className="mt-2 font-heading text-3xl font-semibold tracking-tight text-ink">{value}</p>
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-ink/55">
+    <div className="flex flex-col rounded-2xl bg-surface p-6">
+      <p className="text-sm text-ink/70">{label}</p>
+      <p className="mt-2 price text-4xl font-extrabold text-ink">{value}</p>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-ink/70">
         {delta ? (
           <span className="inline-flex items-center gap-1">
             <Icon className="size-3.5" aria-hidden />
@@ -160,7 +160,7 @@ function StatTile({
         )}
         {href && (
           <Link href={href} className="group inline-flex items-center gap-1 font-medium text-ink hover:underline">
-            {linkLabel} <ArrowRight className="size-3 transition group-hover:translate-x-0.5" />
+            {linkLabel}
           </Link>
         )}
       </div>

@@ -29,7 +29,7 @@ function DialogContent({
         {children}
         <DialogPrimitive.Close
           className={cn(
-            "absolute right-4 top-4 grid size-8 place-items-center rounded-full text-ink/50 transition hover:bg-surface hover:text-ink",
+            "absolute right-4 top-4 grid size-8 place-items-center rounded-full text-ink/70 transition hover:bg-surface hover:text-ink",
             closeClassName
           )}
         >
@@ -56,7 +56,7 @@ function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("mt-2 text-sm leading-relaxed text-ink/60", className)}
+      className={cn("mt-2 text-sm leading-relaxed text-ink/70", className)}
       {...props}
     />
   );

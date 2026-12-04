@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 
-import { api, apiRaw, ApiError, type ApiOrder, type ApiOrderStatus, type ApiPaymentMethod } from "@/lib/api";
+import { api, apiRaw, ApiError, type ApiOrder, type ApiOrderStatus, type ApiPaymentMethod, type ApiReimbursementStatus } from "@/lib/api";
 import { fromApiAddress, type SavedAddress } from "@/lib/addresses";
 import { subscribeSession, useSessionStatus } from "@/lib/auth";
 import { reloadCart } from "@/lib/cart";
@@ -34,6 +34,15 @@ export const ORDER_STATUS: Record<ApiOrderStatus, { label: string; tone: "pendin
   RETURNED: { label: "Returned", tone: "muted" },
 };
 
+export const REIMBURSEMENT_LABEL: Record<ApiReimbursementStatus, string> = {
+  REQUESTED: "Waiting for approval",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  PAID: "Paid",
+  CANCELLED: "Cancelled",
+  RECOVERY_DUE: "To be returned to your company",
+};
+
 /** Customers can cancel until packing starts (same rule as the server). */
 export const canCancel = (o: Order) => o.status === "PENDING" || o.status === "CONFIRMED";
 
@@ -46,6 +55,8 @@ export type OrderLine = {
   image: string | null;
   /** MRP when the order was placed (used for "saved vs MRP"). */
   mrp: number | null;
+  /** Offer used for this line: its name, and how much it took off in total. */
+  offer: { name: string; saved: number } | null;
 };
 
 export type Order = {
@@ -60,6 +71,13 @@ export type Order = {
   delivery: number;
   total: number;
   taxAmount: number;
+  walletUsed: number;
+  /** Cashback the order earns once delivered and paid. */
+  cashback: number;
+  byod: boolean;
+  reimbursement: { status: ApiReimbursementStatus; amount: number; reference: string | null; note: string | null } | null;
+  refundDue: number;
+  tracking: { carrier: string | null; number: string | null; url: string | null } | null;
   shippingAddress?: SavedAddress;
   notes?: string;
   userEmail?: string;
@@ -80,11 +98,19 @@ export function fromApiOrder(o: ApiOrder): Order {
       lineTotal: Number(i.totalPrice),
       image: i.imageUrl,
       mrp: i.unitMrp === null ? null : Number(i.unitMrp),
+      // A coupon gave the discount even if the product came from a catalog. A catalog can also give none.
+      offer: (i.coupon ?? i.catalog) && Number(i.listPrice ?? 0) > Number(i.unitPrice) ? { name: i.coupon ? `Coupon ${i.coupon.code}` : i.catalog!.name, saved: (Number(i.listPrice) - Number(i.unitPrice)) * i.quantity } : null,
     })),
     subtotal: Number(o.subTotal),
     delivery: Number(o.shippingCharge),
     total: Number(o.totalAmount),
     taxAmount: Number(o.taxAmount),
+    walletUsed: Number(o.walletUsed ?? 0),
+    cashback: o.items.reduce((t, i) => t + Number(i.cashbackAmount ?? 0), 0),
+    byod: o.purchaseType === "BYOD",
+    reimbursement: o.reimbursement ? { ...o.reimbursement, amount: Number(o.reimbursement.amount) } : null,
+    refundDue: Number(o.refundDue ?? 0),
+    tracking: o.trackingNumber || o.trackingUrl ? { carrier: o.carrier ?? null, number: o.trackingNumber ?? null, url: o.trackingUrl ?? null } : null,
     shippingAddress: o.shippingAddress && fromApiAddress(o.shippingAddress),
     notes: o.notes ?? undefined,
     userEmail: o.user?.email,
@@ -168,6 +194,12 @@ export async function placeOrder(input: {
   shippingAddressId: string;
   paymentMethod: PaymentMethod;
   notes?: string;
+  /** The total on screen; the server refuses the order if the real total differs. */
+  expectedTotal: number;
+  /** Paid from the wallet. */
+  walletAmount?: number;
+  byod?: boolean;
+  couponCode?: string;
   /** "Buy now": order these instead of the cart (cart is left untouched). */
   buyNow?: { productId: string; qty: number };
 }): Promise<Order> {
@@ -177,6 +209,10 @@ export async function placeOrder(input: {
       shippingAddressId: input.shippingAddressId,
       paymentMethod: TO_API[input.paymentMethod],
       notes: input.notes,
+      walletAmount: input.walletAmount ? input.walletAmount.toFixed(2) : undefined,
+      byod: input.byod || undefined,
+      couponCode: input.couponCode,
+      expectedTotal: input.expectedTotal.toFixed(2),
       items: input.buyNow ? [{ productId: input.buyNow.productId, quantity: input.buyNow.qty }] : undefined,
     },
   });

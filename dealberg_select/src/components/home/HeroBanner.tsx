@@ -10,11 +10,10 @@
 //   - visitors who prefer reduced motion start paused (they can still press play)
 //   - every image stays mounted, so changing slide is an instant crossfade, not a fresh download
 
-import { useReducedMotion } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { HeroBannerSlide } from "@/data/hero-banners";
 import { cn } from "@/lib/utils";
@@ -25,15 +24,23 @@ export const SLIDE_MS = 6000;
 /** Shape of the banner frame: most artwork is 1186 × 1327. */
 const FRAME_RATIO = 1186 / 1327;
 
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const prefersReduced = () => window.matchMedia(REDUCED).matches;
+function watchMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
 export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useSyncExternalStore(watchMotion, prefersReduced, () => false); // false on the server, so both sides match
   const [index, setIndex] = useState(0);
   const [userPaused, setUserPaused] = useState<boolean | null>(null);
   const [hovering, setHovering] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
 
   // The visitor's explicit choice, plus a temporary hold while the pointer or keyboard focus is on the banner.
-  const userChoicePaused = userPaused ?? !!reduceMotion;
+  const userChoicePaused = userPaused ?? reduceMotion;
   const paused = userChoicePaused || hovering || keyboardFocus;
 
   useEffect(() => {
@@ -47,7 +54,7 @@ export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
 
   return (
     <div
-      className="relative mx-auto w-full max-w-[560px]"
+      className="relative mx-auto w-full max-w-[480px]"
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       onFocus={(e) => e.target.matches(":focus-visible") && setKeyboardFocus(true)}
@@ -55,7 +62,7 @@ export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
     >
       <section aria-roledescription="carousel" aria-label="DealBerg Select highlights">
         <div
-          className="relative overflow-hidden rounded-[32px] bg-[#0b2a6b] shadow-[0_40px_80px_-32px_rgba(0,0,0,0.45)] ring-1 ring-black/5"
+          className="relative overflow-hidden rounded-2xl bg-[#0b2a6b]"
           style={{ aspectRatio: FRAME_RATIO }}
         >
           {slides.map((s, i) => {
@@ -72,7 +79,7 @@ export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
                 tabIndex={active ? 0 : -1}
                 aria-roledescription="slide"
                 className={cn(
-                  "absolute inset-0 rounded-[32px] outline-none transition-opacity duration-700 ease-out focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80",
+                  "absolute inset-0 rounded-2xl outline-none transition-opacity duration-700 ease-out focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80",
                   active ? "z-10 opacity-100" : "pointer-events-none opacity-0",
                 )}
               >
@@ -88,7 +95,7 @@ export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
                   // (Next 16 deprecated `priority`; its docs recommend loading/fetchPriority instead.)
                   loading="eager"
                   fetchPriority={i === 0 ? "high" : "low"}
-                  sizes="(min-width: 1024px) 560px, (min-width: 640px) 560px, 100vw"
+                  sizes="(min-width: 1024px) 480px, (min-width: 640px) 480px, 100vw"
                   className={cn(fits ? "object-cover" : "object-contain")}
                 />
               </Link>
@@ -127,7 +134,7 @@ export function HeroBanner({ slides }: { slides: HeroBannerSlide[] }) {
             type="button"
             onClick={() => setUserPaused(!userChoicePaused)}
             aria-label={userChoicePaused ? "Play banners" : "Pause banners"}
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-white text-ink transition hover:bg-surface"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-white text-ink transition hover:bg-surface-2"
           >
             {userChoicePaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
           </button>

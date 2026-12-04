@@ -2,10 +2,10 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BadgeCheck, CheckCircle2, Link2, Loader2, MousePointerClick, ScanSearch, Sparkles, Timer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { TOUR_SEEN_KEY, closeTour, openTour, useTour } from "@/lib/tour";
+import { closeTour, useTour } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
 const SLIDES = [
@@ -17,8 +17,8 @@ const SLIDES = [
   },
   {
     eyebrow: "Fast, and it works",
-    title: "Answers within 2 hours. 50+ prices beaten this month.",
-    text: "Our pricing team approves every challenge within 2 hours. This month alone, DealBerg accepted challenged prices on 50+ products.",
+    title: "You get an answer within 2 hours.",
+    text: "Our pricing team checks every challenge and answers within 2 hours. Follow it in My price challenges.",
     Visual: SpeedVisual,
   },
   {
@@ -29,36 +29,14 @@ const SLIDES = [
   },
 ] as const;
 
-const markSeen = () => {
-  try {
-    localStorage.setItem(TOUR_SEEN_KEY, "1");
-  } catch {}
-};
 
 export function OnboardingTour() {
   const { open } = useTour();
 
-  // First visit to the home page: open the tour once the splash screen has cleared.
-  useEffect(() => {
-    let seen = false;
-    try {
-      seen = localStorage.getItem(TOUR_SEEN_KEY) === "1";
-    } catch {}
-    if (seen) return;
-    const splashShowing = document.documentElement.dataset.splash !== "seen";
-    const id = window.setTimeout(openTour, splashShowing ? 2500 : 800);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  const finish = () => {
-    markSeen();
-    closeTour();
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && finish()}>
+    <Dialog open={open} onOpenChange={(o) => !o && closeTour()}>
       <DialogContent className="max-w-[460px] overflow-hidden p-0 md:p-0" closeClassName="z-10">
-        {open && <Tour onFinish={finish} />}
+        {open && <Tour onFinish={closeTour} />}
       </DialogContent>
     </Dialog>
   );
@@ -77,7 +55,7 @@ function Tour({ onFinish }: { onFinish: () => void }) {
   const yes = () => {
     if (!last) return go(index + 1);
     onFinish();
-    document.getElementById("electronics")?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("categories")?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
@@ -88,13 +66,7 @@ function Tour({ onFinish }: { onFinish: () => void }) {
       }}
     >
       {/* Visual */}
-      <div className="relative h-60 overflow-hidden bg-ink">
-        <div className="bg-dot-grid-dark pointer-events-none absolute inset-0" aria-hidden />
-        <div
-          className="pointer-events-none absolute -bottom-24 left-1/2 h-48 w-[420px] -translate-x-1/2 rounded-full opacity-40 blur-3xl"
-          style={{ background: "conic-gradient(from 180deg, #e11d48, #f97316, #eab308, #16a34a, #2563eb, #7c3aed, #e11d48)" }}
-          aria-hidden
-        />
+      <div className="relative h-60 overflow-hidden bg-brand">
         <AnimatePresence initial={false} custom={direction} mode="popLayout">
           <motion.div
             key={index}
@@ -109,7 +81,7 @@ function Tour({ onFinish }: { onFinish: () => void }) {
             <slide.Visual />
           </motion.div>
         </AnimatePresence>
-        <span className="absolute left-5 top-5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-white/70 backdrop-blur">
+        <span className="absolute left-5 top-5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-xs text-white/70 backdrop-blur">
           {index + 1} / {SLIDES.length}
         </span>
       </div>
@@ -125,8 +97,7 @@ function Tour({ onFinish }: { onFinish: () => void }) {
             transition={{ duration: 0.25 }}
             aria-live="polite"
           >
-            <p className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-ink/45">
-              <span className="size-1.5 rounded-full bg-brand-gradient" aria-hidden />
+            <p className="inline-flex items-center gap-2 text-xs font-medium text-ink/70">
               {slide.eyebrow}
             </p>
             <DialogTitle className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.025em]">{slide.title}</DialogTitle>
@@ -152,16 +123,16 @@ function Tour({ onFinish }: { onFinish: () => void }) {
           <button
             type="button"
             onClick={onFinish}
-            className="h-12 rounded-full border border-line text-sm font-medium text-ink/70 transition hover:border-ink/20 hover:bg-surface hover:text-ink"
+            className="h-12 rounded-lg border border-line text-sm font-medium text-ink/70 transition hover:border-ink/20 hover:bg-surface hover:text-ink"
           >
-            Skip tour
+            Close
           </button>
           <button
             type="button"
             onClick={yes}
-            className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ink text-sm font-medium text-white transition hover:bg-brand-deep"
+            className="group inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-white transition hover:bg-brand-deep"
           >
-            Yes, I&apos;m in <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+            {last ? "Start shopping" : "Next"}
           </button>
         </div>
       </div>
@@ -169,7 +140,7 @@ function Tour({ onFinish }: { onFinish: () => void }) {
   );
 }
 
-const card = "rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur-md";
+const card = "rounded-2xl border border-white/10 bg-white/[0.06] ";
 
 function ChallengeVisual() {
   return (
@@ -180,8 +151,8 @@ function ChallengeVisual() {
       </div>
       <div className="flex items-center gap-3">
         <div className={cn(card, "flex-1 px-3.5 py-3")}>
-          <p className="text-[10px] text-white/50">Their price</p>
-          <p className="text-lg font-semibold text-white/50 line-through decoration-[#e11d48]">₹3,899</p>
+          <p className="text-xs text-white/75">Their price</p>
+          <p className="text-lg font-semibold text-white/75 line-through decoration-[#e11d48]">₹3,899</p>
         </div>
         <motion.span
           animate={{ scale: [1, 1.12, 1] }}
@@ -191,7 +162,7 @@ function ChallengeVisual() {
           <ScanSearch className="size-5" />
         </motion.span>
         <div className="flex-1 rounded-2xl bg-white px-3.5 py-3">
-          <p className="text-[10px] text-ink/50">DealBerg</p>
+          <p className="text-xs text-ink/70">DealBerg</p>
           <p className="text-lg font-semibold text-ink">₹3,349</p>
         </div>
       </div>
@@ -222,25 +193,25 @@ function SpeedVisual() {
           />
           <defs>
             <linearGradient id="tour-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#f97316" />
-              <stop offset="50%" stopColor="#16a34a" />
-              <stop offset="100%" stopColor="#7c3aed" />
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="50%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#ffffff" />
             </linearGradient>
           </defs>
         </svg>
         <div className="text-center text-white">
-          <Timer className="mx-auto size-4 text-white/50" />
+          <Timer className="mx-auto size-4 text-white/75" />
           <p className="mt-1 text-3xl font-semibold tracking-tight">2h</p>
-          <p className="text-[10px] text-white/50">max reply</p>
+          <p className="text-xs text-white/75">max reply</p>
         </div>
       </div>
       <div className="space-y-2.5">
         <div className={cn(card, "px-4 py-3 text-white")}>
-          <p className="text-3xl font-semibold tracking-tight">50+</p>
-          <p className="text-[11px] text-white/55">products re-priced this month</p>
+          <p className="text-lg font-semibold">Link checked</p>
+          <p className="text-sm text-white/85">Same product, same specs</p>
         </div>
         <div className={cn(card, "flex items-center gap-2 px-3.5 py-2.5 text-xs text-white/80")}>
-          <BadgeCheck className="size-4 text-[#4ade80]" /> Approved in 1h 12m
+          <BadgeCheck className="size-4 text-[#4ade80]" /> Price approved
         </div>
       </div>
     </div>
@@ -257,7 +228,7 @@ function FlowVisual() {
         <div key={label} className="flex items-center gap-2">
           <div className={cn(card, "grid w-16 place-items-center gap-1.5 py-4 text-white")}>
             <Icon className="size-5" />
-            <span className="text-[11px] text-white/70">{label}</span>
+            <span className="text-xs text-white/70">{label}</span>
           </div>
           <ArrowRight className="size-3.5 shrink-0 text-white/30" />
         </div>

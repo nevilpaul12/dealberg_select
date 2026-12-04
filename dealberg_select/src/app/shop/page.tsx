@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 
 import { ShopView } from "@/components/shop/ShopView";
 import { apiQuery, PAGE_SIZE, PRICE_RANGES, type ShopFilters } from "@/lib/shop-filters";
+import { getCurrentUser } from "@/server/auth/guards";
 import { findCategory, getSuperCategories, queryProducts } from "@/server/catalog";
+import { getOfferBook } from "@/server/services/offers";
 import { productQuerySchema, toCatalogQuery } from "@/server/validators/catalog";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -37,8 +39,11 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const initial = await filtersFrom(await searchParams);
   // Same query the browser will send later, run directly on the server for the first paint.
   const query = productQuerySchema.parse(Object.fromEntries(new URLSearchParams(apiQuery(initial))));
-  const [initialData, superCategories] = await Promise.all([queryProducts({ ...toCatalogQuery(query), size: PAGE_SIZE }), getSuperCategories()]);
+  const me = await getCurrentUser();
+  const book = await getOfferBook(me);
+  const [initialData, superCategories] = await Promise.all([queryProducts({ ...toCatalogQuery(query), size: PAGE_SIZE }, book), getSuperCategories()]);
 
-  // Remount when the URL is changed by a link (e.g. the navbar), so the filters start fresh.
-  return <ShopView key={JSON.stringify(initial)} initial={initial} initialData={initialData} superCategories={superCategories} />;
+  // Remount when the URL is changed by a link (e.g. the navbar), so the filters start fresh,
+  // and when someone signs in or out, so the prices are theirs.
+  return <ShopView key={`${me?.id ?? "guest"}:${JSON.stringify(initial)}`} initial={initial} initialData={initialData} superCategories={superCategories} />;
 }

@@ -21,6 +21,18 @@ export type CatalogSuperCategory = {
   categories: CatalogCategory[];
 };
 
+/** The offer behind a product's price, for this person. */
+export type ProductOffer = {
+  /** The catalog's name, e.g. "Diwali — Finance". */
+  name: string;
+  /** Who pays for the discount. */
+  payer: "COMPANY" | "DEALBERG";
+  /** Member price before the offer. */
+  listPrice: number;
+  /** Units this person can still buy at this price. null = no limit. */
+  left: number | null;
+};
+
 /** What lists, cards and carts need. */
 export interface Product {
   id: string;
@@ -29,8 +41,9 @@ export interface Product {
   image: string | null;
   /** All images, main image first. */
   images: string[];
-  /** Selling price, GST included. */
+  /** Selling price, GST included. With an offer, this is the price after it. */
   price: number;
+  offer?: ProductOffer;
   /** MRP (falls back to the price when the catalogue has none). */
   mrp: number;
   taxRate: number;
@@ -51,9 +64,3 @@ export interface ProductDetail extends Product {
   hsnCode: string | null;
 }
 
-export interface Testimonial {
-  quote: string;
-  name: string;
-  /** City, shown under the reviewer's name. */
-  location: string;
-}

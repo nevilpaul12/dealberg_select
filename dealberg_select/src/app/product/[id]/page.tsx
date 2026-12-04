@@ -8,7 +8,9 @@ import { notFound } from "next/navigation";
 
 import { ProductRail } from "@/components/home/ProductRail";
 import { ProductExperience } from "@/components/product/ProductExperience";
+import { getCurrentUser } from "@/server/auth/guards";
 import { getProduct, queryProducts } from "@/server/catalog";
+import { getOfferBook } from "@/server/services/offers";
 
 export async function generateMetadata({ params }: PageProps<"/product/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -18,10 +20,11 @@ export async function generateMetadata({ params }: PageProps<"/product/[id]">): 
 
 export default async function ProductPage({ params }: PageProps<"/product/[id]">) {
   const { id } = await params;
-  const product = await getProduct(id);
+  const book = await getOfferBook(await getCurrentUser());
+  const product = await getProduct(id, book);
   if (!product) notFound();
 
-  const related = (await queryProducts({ category: product.category.id, size: 13 })).products.filter((p) => p.id !== product.id).slice(0, 12);
+  const related = (await queryProducts({ category: product.category.id, size: 13 }, book)).products.filter((p) => p.id !== product.id).slice(0, 12);
   const specs: [string, string][] = [
     ...(product.brand ? ([["Brand", product.brand.name]] as [string, string][]) : []),
     ...product.specs.filter(([label]) => label.toLowerCase() !== "brand"),
@@ -32,27 +35,27 @@ export default async function ProductPage({ params }: PageProps<"/product/[id]">
 
   return (
     <>
-      <div className="scroll-mt-32 px-5 md:px-10 xl:px-16 pt-6 md:pt-8">
+      <div className="scroll-mt-36 px-5 md:px-10 xl:px-16 pt-6 md:pt-8">
         <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/55">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/70">
             <li>
               <Link href="/" className="hover:text-ink">
                 Home
               </Link>
             </li>
-            <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+            <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
             <li>
               <Link href={`/shop?super=${product.superCategory.id}`} className="hover:text-ink">
                 {product.superCategory.name}
               </Link>
             </li>
-            <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+            <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
             <li>
               <Link href={`/shop?category=${product.category.id}`} className="hover:text-ink">
                 {product.category.name}
               </Link>
             </li>
-            <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+            <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
             <li aria-current="page" className="max-w-[50vw] truncate font-medium text-ink">
               {product.name}
             </li>
@@ -69,7 +72,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[id]">
             {product.description ? (
               <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink/70">{product.description}</p>
             ) : (
-              <p className="mt-3 text-[15px] text-ink/55">Genuine, brand-new product with full manufacturer warranty.</p>
+              <p className="mt-3 text-[15px] text-ink/70">Genuine, brand-new product with full manufacturer warranty.</p>
             )}
             {product.keyFeatures.length > 0 && (
               <ul className="mt-6 space-y-3">
@@ -86,7 +89,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[id]">
             <dl className="mt-4 divide-y divide-line rounded-2xl border border-line">
               {specs.map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-6 px-5 py-3.5 text-sm">
-                  <dt className="shrink-0 text-ink/55">{label}</dt>
+                  <dt className="shrink-0 text-ink/70">{label}</dt>
                   <dd className="text-right font-medium text-ink">{value}</dd>
                 </div>
               ))}
@@ -98,7 +101,6 @@ export default async function ProductPage({ params }: PageProps<"/product/[id]">
       {related.length > 0 && (
         <ProductRail
           id="related"
-          kicker={product.category.name}
           title="You may also like"
           products={related}
           viewAllHref={`/shop?category=${product.category.id}`}

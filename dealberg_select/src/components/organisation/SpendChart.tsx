@@ -46,13 +46,13 @@ export function SpendChart({ data }: { data: Point[] }) {
   return (
     <div>
       {empty ? (
-        <div className="grid place-items-center rounded-xl bg-surface text-sm text-ink/50" style={{ height: PLOT_HEIGHT + 28 }}>
+        <div className="grid place-items-center rounded-xl bg-surface text-sm text-ink/70" style={{ height: PLOT_HEIGHT + 28 }}>
           No orders in the last 6 months yet
         </div>
       ) : (
         <div className="flex gap-3">
           {/* Y axis labels */}
-          <div className="relative w-12 shrink-0 text-right text-[11px] tabular-nums text-ink/45" style={{ height: PLOT_HEIGHT }}>
+          <div className="relative w-12 shrink-0 text-right text-xs tabular-nums text-ink/70" style={{ height: PLOT_HEIGHT }}>
             {ticks.map((t) => (
               <span key={t} className="absolute right-0" style={{ bottom: `${(t / top) * 100}%`, transform: "translateY(50%)" }}>
                 {inrCompact.format(t)}
@@ -88,7 +88,7 @@ export function SpendChart({ data }: { data: Point[] }) {
                         <span
                           className={cn(
                             "relative block w-full max-w-6 rounded-t-[4px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ink group-focus-visible:ring-offset-2",
-                            isCurrent ? (isActive ? "bg-[#3f3f46]" : "bg-[#18181b]") : isActive ? "bg-[#71717a]" : "bg-[#a1a1aa]",
+                            isCurrent ? (isActive ? "bg-brand-deep" : "bg-brand") : isActive ? "bg-[#71717a]" : "bg-[#a1a1aa]",
                           )}
                           style={{ height: `${Math.max(h, 1.5)}%` }}
                         >
@@ -109,7 +109,7 @@ export function SpendChart({ data }: { data: Point[] }) {
                           style={{ bottom: `calc(${Math.max(h, 1.5)}% + 8px)`, left: "50%" }}
                         >
                           <span className="block text-sm font-semibold tabular-nums">{inrFull.format(d.spend)}</span>
-                          <span className="block text-[11px] text-white/65">
+                          <span className="block text-xs text-white/75">
                             {monthLong(d.month)} · {d.orders} {d.orders === 1 ? "order" : "orders"}
                           </span>
                         </span>
@@ -121,7 +121,7 @@ export function SpendChart({ data }: { data: Point[] }) {
             </div>
 
             {/* X axis */}
-            <div className="mt-2 flex text-[11px] text-ink/45">
+            <div className="mt-2 flex text-xs text-ink/70">
               {data.map((d, i) => (
                 <span key={d.month} className={cn("flex-1 text-center", i === lastIndex && "font-semibold text-ink")}>
                   {monthShort(d.month)}
@@ -137,14 +137,14 @@ export function SpendChart({ data }: { data: Point[] }) {
         onClick={() => setShowTable((s) => !s)}
         aria-expanded={showTable}
         aria-controls={tableId}
-        className="mt-4 text-xs font-medium text-ink/55 underline-offset-4 transition hover:text-ink hover:underline"
+        className="mt-4 text-xs font-medium text-ink/70 underline-offset-4 transition hover:text-ink hover:underline"
       >
         {showTable ? "Hide table" : "Show as table"}
       </button>
 
       {showTable && (
         <table id={tableId} className="mt-3 w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-ink/45">
+          <thead className="text-xs tracking-wider text-ink/70">
             <tr>
               <th className="py-2 font-medium">Month</th>
               <th className="py-2 text-right font-medium">Orders</th>

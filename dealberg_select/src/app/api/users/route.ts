@@ -1,5 +1,5 @@
 // /api/users                         SUPER_ADMIN (all users) · ORG_ADMIN (own org only)
-//   GET  — list   ?q=rahul&orgId=1&role=EMPLOYEE&isActive=true&page=1&limit=20
+//   GET  — list   ?q=rahul&orgId=1&role=EMPLOYEE&isActive=true&teamId=3&notInTeamId=4&page=1&limit=20
 //   POST — create { firstName, lastName?, email, phone (required), role?, orgId?, ... }
 import { requireRole } from "@/server/auth/guards";
 import { created, ok, parseBody, parseQuery, route } from "@/server/http";

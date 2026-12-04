@@ -13,9 +13,16 @@ const ACCOUNT_LINKS = [
   { href: "/account#orders", label: "My orders", icon: Package },
 ];
 
-/** Org admins also get "My organisation": a dashboard of their org's activity, plus employee management. */
+/**
+ * Org admins also get "My organisation" (their company's dashboard). DealBerg staff don't get
+ * "My price challenges": they answer challenges in the separate admin app (dealberg_super_admin).
+ */
 const linksFor = (session: Session) =>
-  session.role === "ORG_ADMIN" ? [...ACCOUNT_LINKS, { href: "/organisation", label: "My organisation", icon: Building2 }] : ACCOUNT_LINKS;
+  session.role === "ORG_ADMIN"
+    ? [...ACCOUNT_LINKS, { href: "/organisation", label: "My organisation", icon: Building2 }]
+    : session.role === "SUPER_ADMIN"
+      ? ACCOUNT_LINKS.filter((l) => l.href !== "/account#challenges")
+      : ACCOUNT_LINKS;
 
 export function UserMenu() {
   const session = useSession();
@@ -24,7 +31,7 @@ export function UserMenu() {
     return (
       <LoginButton
         aria-label="Log in"
-        className="grid size-10 place-items-center rounded-full border border-line text-ink transition hover:border-ink/25 hover:bg-surface md:flex md:h-10 md:w-auto md:gap-2 md:px-4"
+        className="grid size-10 place-items-center rounded-lg border border-line text-ink transition hover:border-ink/25 hover:bg-surface md:flex md:h-10 md:w-auto md:gap-2 md:px-4"
       >
         <UserRound className="size-4.5" />
         <span className="hidden text-sm font-semibold md:inline">Log in</span>
@@ -43,9 +50,9 @@ export function UserMenu() {
         </span>
         <span className="hidden min-w-0 md:block">
           <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{session.name}</span>
-          <span className="block text-xs leading-tight text-ink/55">My account</span>
+          <span className="block text-xs leading-tight text-ink/70">My account</span>
         </span>
-        <ChevronDown className="hidden size-4 text-ink/40 md:block" />
+        <ChevronDown className="hidden size-4 text-ink/70 md:block" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -55,8 +62,8 @@ export function UserMenu() {
         >
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
-            <p className="truncate text-xs text-ink/55">{session.email}</p>
-            <p className="mt-2 inline-flex rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink/70">
+            <p className="truncate text-xs text-ink/70">{session.email}</p>
+            <p className="mt-2 inline-flex rounded-full bg-surface px-2.5 py-1 text-sm font-medium text-ink/70">
               {session.organization ? `${session.organization.name} member` : "DealBerg member"}
             </p>
           </div>
@@ -67,7 +74,7 @@ export function UserMenu() {
                 href={href}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
               >
-                <Icon className="size-4 text-ink/50" /> {label}
+                <Icon className="size-4 text-ink/70" /> {label}
               </Link>
             </Popover.Close>
           ))}
@@ -77,7 +84,7 @@ export function UserMenu() {
             onClick={() => void signOut()}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface"
           >
-            <LogOut className="size-4 text-ink/50" /> Sign out
+            <LogOut className="size-4 text-ink/70" /> Sign out
           </button>
         </Popover.Content>
       </Popover.Portal>
@@ -92,7 +99,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
     return (
       <LoginButton
         onClick={onNavigate}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-sm font-semibold text-white transition hover:bg-brand"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink text-sm font-semibold text-white transition hover:bg-brand"
       >
         <UserRound className="size-4.5" /> Log in
       </LoginButton>
@@ -107,7 +114,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink">{session.name}</p>
-          <p className="truncate text-xs text-ink/55">{session.email}</p>
+          <p className="truncate text-xs text-ink/70">{session.email}</p>
         </div>
       </div>
       <div className="mt-4 space-y-1">
@@ -118,7 +125,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
             onClick={onNavigate}
             className="flex items-center gap-2.5 rounded-lg px-2 py-2.5 text-sm font-medium text-ink transition hover:bg-surface"
           >
-            <Icon className="size-4 text-ink/50" /> {label}
+            <Icon className="size-4 text-ink/70" /> {label}
           </Link>
         ))}
       </div>
@@ -128,7 +135,7 @@ export function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
           void signOut();
           onNavigate();
         }}
-        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line text-sm font-semibold text-ink transition hover:bg-surface"
+        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line text-sm font-semibold text-ink transition hover:bg-surface"
       >
         <LogOut className="size-4" /> Sign out
       </button>

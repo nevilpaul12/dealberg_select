@@ -10,10 +10,13 @@ import { SearchBar } from "@/components/layout/SearchBar";
 import { MobileAccount, UserMenu } from "@/components/layout/UserMenu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { navLinks } from "@/data/home";
+import { useCanChallenge } from "@/lib/challenges";
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  // DealBerg staff don't raise price challenges, so they don't get that link.
+  const links = useCanChallenge() ? navLinks : navLinks.filter((l) => l.href !== "/#challenge");
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -26,17 +29,17 @@ export function Navbar() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b bg-white/75 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-300",
-        scrolled ? "border-line shadow-[0_1px_12px_-6px_rgba(0,0,0,0.12)]" : "border-transparent"
+        "sticky top-0 z-40 border-b border-line bg-white transition-shadow",
+        scrolled && "shadow-[0_6px_16px_-10px_rgba(0,0,0,0.35)]"
       )}
     >
-      <div className="flex h-16 items-center gap-3 px-5 md:px-10 xl:px-16 xl:gap-8">
+      <div className="flex h-16 items-center gap-3 px-5 md:gap-6 md:px-10 xl:px-16">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <button
               type="button"
               aria-label="Open menu"
-              className="-ml-2 grid size-10 place-items-center rounded-full text-ink transition hover:bg-surface xl:hidden"
+              className="-ml-2 grid size-10 place-items-center rounded-full text-ink transition hover:bg-surface md:hidden"
             >
               <Menu className="size-5" />
             </button>
@@ -47,7 +50,7 @@ export function Navbar() {
               <Logo tagline />
             </div>
             <nav className="flex flex-col px-3 py-4">
-              {navLinks.map((link) => (
+              {links.map((link) => (
                 <Link
                   key={link.label}
                   href={link.href}
@@ -66,24 +69,9 @@ export function Navbar() {
 
         <Logo tagline />
 
-        <nav aria-label="Categories" className="hidden shrink-0 xl:block">
-          <ul className="flex items-center gap-1">
-            {navLinks.map((link) => (
-              <li key={link.label}>
-                <Link
-                  href={link.href}
-                  className="whitespace-nowrap rounded-full px-3 py-2 text-sm text-ink/65 transition hover:bg-surface hover:text-ink"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SearchBar className="hidden min-w-0 md:mx-auto md:block md:max-w-2xl" />
 
-        <SearchBar className="ml-auto hidden min-w-0 max-w-xs md:block" />
-
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           <CartButton />
           <UserMenu />
         </div>
@@ -92,6 +80,18 @@ export function Navbar() {
       <div className="px-4 pb-3 md:hidden">
         <SearchBar />
       </div>
+
+      <nav aria-label="Shop sections" className="hidden px-10 md:block xl:px-16">
+        <ul className="-ml-3 flex h-11 items-center">
+          {links.map((link) => (
+            <li key={link.label}>
+              <Link href={link.href} className="rounded-lg px-3 py-1.5 text-base font-medium text-ink transition-colors hover:bg-brand-soft hover:text-brand">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </header>
   );
 }

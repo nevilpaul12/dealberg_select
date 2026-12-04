@@ -54,6 +54,12 @@ enum UserRole {
   EMPLOYEE // shops on the storefront
 }
 
+/// What a SUPER_ADMIN may do in the admin console. Ignored for every other role.
+enum AdminAccess {
+  FULL // can see and change everything
+  VIEW // can see everything, can't change anything
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -92,31 +98,163 @@ enum PaymentStatus {
   REFUNDED
 }
 
+/// How a catalog changes a product's price.
+/// PER_PRODUCT: catalogs made before this existed; each product has its own offer. New ones can't use it.
+enum CatalogBenefit {
+  PER_PRODUCT
+  DISCOUNT
+  COUPON
+  NONE
+}
+
+enum OfferType {
+  FIXED_PRICE // value = the price in ₹
+  PERCENT_OFF // value = % off the member price
+}
+
+/// Who a catalog is for. A catalog can have several audience rows; matching any one is enough.
+enum AudienceTarget {
+  EVERYONE // a company's catalog: everyone in that company. A DealBerg catalog: every company
+  ORG // one company (DealBerg catalogs only)
+  TEAM // one team (company catalogs only)
+  USER // one person (company catalogs only)
+}
+
+/// When a purchase limit starts again from zero (calendar periods, India time).
+enum LimitPeriod {
+  MONTH
+  QUARTER
+  HALF_YEAR
+  YEAR
+}
+
+/// Who bears an amount.
+enum Payer {
+  EMPLOYEE
+  COMPANY
+  DEALBERG
+}
+
+enum LedgerType {
+  PURCHASE // what the employee pays for the order
+  DISCOUNT // the part of the price an offer's owner pays
+  CASHBACK // wallet credit given to the employee
+  REIMBURSEMENT // the company paid the employee back (BYOD), outside DealBerg
+}
+
+enum WalletEntryType {
+  EARNED
+  REDEEMED
+  RESTORED // a cancelled or returned order gives back what was used
+  REVERSED // a returned order takes back its cashback
+}
+
+enum PurchaseType {
+  STANDARD
+  BYOD // employee pays the full member price, the company reimburses later
+}
+
+enum ByodMode {
+  OFF
+  FULL
+  MAX_AMOUNT // up to byod_value rupees
+  PERCENT // byod_value percent
+}
+
+enum ReimbursementStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PAID
+  CANCELLED // the order was returned before payment
+  RECOVERY_DUE // the order was returned after payment: the company must get the money back
+}
+
+enum ChallengeStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// An employee asks DealBerg to stock a product it doesn't sell yet.
+enum ProductRequestStatus {
+  NEW // not looked at yet
+  REVIEWING // DealBerg is looking for a supplier
+  ADDED // now in the catalogue
+  DECLINED // won't be stocked (admin_note says why)
+}
+
+enum TicketStatus {
+  OPEN // not picked up yet
+  IN_PROGRESS // someone at DealBerg is on it
+  RESOLVED // answered; the employee can reply to reopen
+  CLOSED // done
+}
+
+enum TicketCategory {
+  ORDER
+  PAYMENT
+  DELIVERY
+  ACCOUNT
+  PRODUCT
+  OTHER
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED // gave up after several tries
+}
+
 // ─────────────────────── Organizations ───────────────────────
 
 model Organization {
-  id            BigInt       @id @default(autoincrement())
-  name          String       @db.VarChar(150)
-  size          OrgSize?
-  category      OrgCategory?
-  gstin         String?      @unique @db.VarChar(15)
-  gstinDocument String?      @map("gstin_document") @db.VarChar(255)
-  email         String?      @db.VarChar(150)
+  id                  BigInt       @id @default(autoincrement())
+  name                String       @db.VarChar(150)
+  size                OrgSize?
+  category            OrgCategory?
+  gstin               String?      @unique @db.VarChar(15)
+  gstinDocument       String?      @map("gstin_document") @db.VarChar(255)
+  email               String?      @db.VarChar(150)
   /// The org's main email domain (one of `domains`).
-  domainId      BigInt?      @unique @map("domain_id")
-  logoUrl       String?      @map("logo_url") @db.VarChar(255)
-  addressId     BigInt?      @unique @map("address_id")
-  status        OrgStatus    @default(ACTIVE)
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
+  domainId            BigInt?      @unique @map("domain_id")
+  logoUrl             String?      @map("logo_url") @db.VarChar(255)
+  addressId           BigInt?      @unique @map("address_id")
+  status              OrgStatus    @default(ACTIVE)
+  /// Most units one person may buy through this org's own catalogs per period. Both null = no limit.
+  purchaseLimitQty    Int?         @map("purchase_limit_qty")
+  purchaseLimitPeriod LimitPeriod? @map("purchase_limit_period")
+  /// Company-paid cashback on orders. null = off. Max is per order; null = no maximum.
+  cashbackPercent     Decimal?     @map("cashback_percent") @db.Decimal(5, 2)
+  cashbackMax         Decimal?     @map("cashback_max") @db.Decimal(12, 2)
+  byodMode            ByodMode     @default(OFF) @map("byod_mode")
+  /// Rupees for MAX_AMOUNT, percent for PERCENT, otherwise null.
+  byodValue           Decimal?     @map("byod_value") @db.Decimal(12, 2)
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
 
   // Two relations to org_domains, so each needs a name:
   //   primaryDomain → organizations.domain_id points at ONE domain
   //   domains       → org_domains.org_id: an org owns MANY domains
-  primaryDomain OrgDomain?  @relation("OrgPrimaryDomain", fields: [domainId], references: [id], onDelete: SetNull)
-  domains       OrgDomain[] @relation("OrgDomains")
-  address       Address?    @relation("OrgAddress", fields: [addressId], references: [id], onDelete: SetNull)
-  users         User[]
+  primaryDomain    OrgDomain?        @relation("OrgPrimaryDomain", fields: [domainId], references: [id], onDelete: SetNull)
+  domains          OrgDomain[]       @relation("OrgDomains")
+  address          Address?          @relation("OrgAddress", fields: [addressId], references: [id], onDelete: SetNull)
+  users            User[]
+  teams            Team[]
+  catalogs         Catalog[]
+  catalogAudiences CatalogAudience[]
+
+  orders          Order[]
+  ledgerEntries   LedgerEntry[]
+  reimbursements  Reimbursement[]
+  priceChallenges PriceChallenge[]
+  productRequests ProductRequest[]
+  supportTickets  SupportTicket[]
+
+  coupons Coupon[]
+
+  couponCompanies CouponCompany[]
 
   @@index([status])
   @@map("organizations")
@@ -139,28 +277,43 @@ model OrgDomain {
 // ─────────────────────── Users & addresses ───────────────────────
 
 model User {
-  id          BigInt    @id @default(autoincrement())
+  id          BigInt      @id @default(autoincrement())
   /// Null only for SUPER_ADMIN (DealBerg staff belong to no client org).
-  orgId       BigInt?   @map("org_id")
-  firstName   String    @map("first_name") @db.VarChar(50)
-  lastName    String?   @map("last_name") @db.VarChar(50)
-  email       String    @unique @db.VarChar(150)
+  orgId       BigInt?     @map("org_id")
+  firstName   String      @map("first_name") @db.VarChar(50)
+  lastName    String?     @map("last_name") @db.VarChar(50)
+  email       String      @unique @db.VarChar(150)
   /// Nullable because OTP self sign-up only collects an email.
   /// REQUIRED when an admin creates a user — enforced in src/server/validators/user.ts.
-  phone       String?   @unique @db.VarChar(15)
-  role        UserRole  @default(EMPLOYEE)
-  joiningDate DateTime? @map("joining_date") @db.Date
-  dob         DateTime? @db.Date
+  phone       String?     @unique @db.VarChar(15)
+  role        UserRole    @default(EMPLOYEE)
+  /// Only for SUPER_ADMIN: FULL can change things in the admin console, VIEW can only look.
+  adminAccess AdminAccess @default(FULL) @map("admin_access")
+  joiningDate DateTime?   @map("joining_date") @db.Date
+  dob         DateTime?   @db.Date
   gender      Gender?
-  profilePic  String?   @map("profile_pic") @db.VarChar(255)
-  isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  profilePic  String?     @map("profile_pic") @db.VarChar(255)
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
 
-  organization Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
-  addresses    Address[]
-  cartItems    CartItem[]
-  orders       Order[]
+  organization     Organization?     @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  addresses        Address[]
+  cartItems        CartItem[]
+  orders           Order[]
+  teams            TeamMember[]
+  catalogAudiences CatalogAudience[]
+
+  ledgerEntries          LedgerEntry[]
+  walletEntries          WalletEntry[]
+  reimbursements         Reimbursement[]  @relation("ReimbursementUser")
+  reimbursementsDecided  Reimbursement[]  @relation("ReimbursementDecider")
+  priceChallenges        PriceChallenge[] @relation("ChallengeUser")
+  challengesReviewed     PriceChallenge[] @relation("ChallengeReviewer")
+  productRequests        ProductRequest[] @relation("ProductRequestUser")
+  productRequestsHandled ProductRequest[] @relation("ProductRequestHandler")
+  supportTickets         SupportTicket[]  @relation("TicketUser")
+  supportTicketsHandled  SupportTicket[]  @relation("TicketHandler")
 
   @@index([orgId])
   @@map("users")
@@ -193,6 +346,184 @@ model Address {
   @@map("addresses")
 }
 
+// ─────────────────────── Teams ───────────────────────
+
+/// A group of people inside one organization (Tech, Finance…). Offers can target a team.
+model Team {
+  id        BigInt   @id @default(autoincrement())
+  orgId     BigInt   @map("org_id")
+  name      String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  organization     Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  members          TeamMember[]
+  catalogAudiences CatalogAudience[]
+
+  @@unique([orgId, name])
+  @@map("teams")
+}
+
+/// Join table: a person can be in many teams, a team has many people.
+/// Only people of the team's own organization may join (enforced in src/server/services/team.ts).
+model TeamMember {
+  teamId  BigInt   @map("team_id")
+  userId  BigInt   @map("user_id")
+  addedAt DateTime @default(now()) @map("added_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The pair is the key, so nobody can be in the same team twice.
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+// ─────────────────────── Catalogs (offers) ───────────────────────
+
+/// A named set of offers. Who owns it decides who pays for the discount:
+///   org_id set  → that company's catalog, paid by the company
+///   org_id null → DealBerg's catalog, paid by DealBerg
+/// The owner never changes after creation.
+model Catalog {
+  id              BigInt         @id @default(autoincrement())
+  orgId           BigInt?        @map("org_id")
+  name            String         @db.VarChar(150)
+  description     String?        @db.VarChar(500)
+  startsAt        DateTime?      @map("starts_at")
+  endsAt          DateTime?      @map("ends_at")
+  isActive        Boolean        @default(true) @map("is_active")
+  /// Most units one person may buy through this catalog per period. Both null = no limit.
+  limitQty        Int?           @map("limit_qty")
+  limitPeriod     LimitPeriod?   @map("limit_period")
+  /// Cashback on orders that use this catalog, paid by its owner. null = none. Max is per order.
+  cashbackPercent Decimal?       @map("cashback_percent") @db.Decimal(5, 2)
+  cashbackMax     Decimal?       @map("cashback_max") @db.Decimal(12, 2)
+  /// What people get on every product in it. discount_percent goes with DISCOUNT, coupon_id with COUPON.
+  benefit         CatalogBenefit @default(NONE)
+  discountPercent Decimal?       @map("discount_percent") @db.Decimal(5, 2)
+  couponId        BigInt?        @map("coupon_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  organization Organization?     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  // A coupon that a catalog offers can't be deleted. NoAction (not Restrict), so deleting a whole company still works.
+  coupon       Coupon?           @relation(fields: [couponId], references: [id], onDelete: NoAction)
+  products     CatalogProduct[]
+  audiences    CatalogAudience[]
+  orderItems   OrderItem[]
+
+  coupons CouponCatalog[]
+
+  @@index([orgId, isActive])
+  @@index([couponId])
+  @@map("catalogs")
+}
+
+model CatalogProduct {
+  catalogId BigInt     @map("catalog_id")
+  /// Product id in the DealBerg products API (no foreign key).
+  productId BigInt     @map("product_id")
+  /// Only in PER_PRODUCT catalogs. null = the catalog's own benefit applies.
+  type      OfferType?
+  value     Decimal?   @db.Decimal(12, 2)
+
+  catalog Catalog @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+
+  @@id([catalogId, productId])
+  @@index([productId])
+  @@map("catalog_products")
+}
+
+model CatalogAudience {
+  id        BigInt         @id @default(autoincrement())
+  catalogId BigInt         @map("catalog_id")
+  target    AudienceTarget
+  orgId     BigInt?        @map("org_id")
+  teamId    BigInt?        @map("team_id")
+  userId    BigInt?        @map("user_id")
+
+  catalog      Catalog       @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([catalogId])
+  @@index([orgId])
+  @@index([teamId])
+  @@index([userId])
+  @@map("catalog_audiences")
+}
+
+// ─────────────────────── Coupons ───────────────────────
+
+/// A code the employee enters at checkout for a percentage off. Like a catalog, its owner pays:
+///   org_id set  → that company's coupon, for its own people
+///   org_id null → DealBerg's coupon, for every company
+/// The owner and the code never change after creation.
+model Coupon {
+  id              BigInt   @id @default(autoincrement())
+  orgId           BigInt?  @map("org_id")
+  /// org_id, or 0 for DealBerg. Exists only so (owner, code) can be unique: NULLs never clash in an index.
+  ownerKey        BigInt   @map("owner_key")
+  name            String   @db.VarChar(150)
+  /// Always upper case.
+  code            String   @db.VarChar(20)
+  discountPercent Decimal  @map("discount_percent") @db.Decimal(5, 2)
+  /// Most rupees one order can get off. null = no maximum.
+  maxDiscount     Decimal? @map("max_discount") @db.Decimal(12, 2)
+  /// The products in the order must cost at least this much before the coupon. null = no minimum.
+  minTotal        Decimal? @map("min_total") @db.Decimal(12, 2)
+  /// true = every product, false = only products in `catalogs` (a flag, for the same reason as below).
+  allProducts     Boolean  @default(true) @map("all_products")
+  /// DealBerg coupons: true = every company, false = only those in `companies`. A flag, so that deleting
+  /// the last chosen company can't quietly open the coupon to everyone. Company coupons ignore it.
+  allCompanies    Boolean  @default(true) @map("all_companies")
+  startsAt        DateTime @map("starts_at")
+  expiresAt       DateTime @map("expires_at")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  organization Organization?   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  companies    CouponCompany[]
+  catalogs     CouponCatalog[]
+  offeredIn    Catalog[]
+  orderItems   OrderItem[]
+
+  @@unique([ownerKey, code])
+  @@index([code])
+  @@index([orgId])
+  @@map("coupons")
+}
+
+/// The catalogs a coupon is limited to. They always have the same owner as the coupon.
+model CouponCatalog {
+  couponId  BigInt @map("coupon_id")
+  catalogId BigInt @map("catalog_id")
+
+  coupon  Coupon  @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  catalog Catalog @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, catalogId])
+  @@index([catalogId])
+  @@map("coupon_catalogs")
+}
+
+/// The companies a DealBerg coupon is limited to.
+model CouponCompany {
+  couponId BigInt @map("coupon_id")
+  orgId    BigInt @map("org_id")
+
+  coupon       Coupon       @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, orgId])
+  @@index([orgId])
+  @@map("coupon_companies")
+}
+
 // ─────────────────────── Catalogue ───────────────────────
 // Products, brands and categories are NOT stored here: they come from the DealBerg products
 // API (PRODUCTS_URL, read by src/server/catalog). Cart and order rows keep that API's product id.
@@ -219,10 +550,23 @@ model Order {
   orderNumber       String        @unique @map("order_number") @db.VarChar(30)
   userId            BigInt        @map("user_id")
   shippingAddressId BigInt        @map("shipping_address_id")
+  /// The company the employee belonged to when ordering (they may move later).
+  orgId             BigInt?       @map("org_id")
+  purchaseType      PurchaseType  @default(STANDARD) @map("purchase_type")
   subTotal          Decimal       @map("sub_total") @db.Decimal(12, 2)
   taxAmount         Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
   shippingCharge    Decimal       @default(0) @map("shipping_charge") @db.Decimal(12, 2)
   totalAmount       Decimal       @map("total_amount") @db.Decimal(12, 2)
+  /// Part of total_amount paid from the wallet.
+  walletUsed        Decimal       @default(0) @map("wallet_used") @db.Decimal(12, 2)
+  /// BYOD rule at the time of ordering, so later settings changes don't alter it.
+  byodMode          ByodMode?     @map("byod_mode")
+  byodValue         Decimal?      @map("byod_value") @db.Decimal(12, 2)
+  /// Money DealBerg owes back to the employee after a cancellation or return (wallet part excluded).
+  refundDue         Decimal?      @map("refund_due") @db.Decimal(12, 2)
+  carrier           String?       @db.VarChar(80)
+  trackingNumber    String?       @map("tracking_number") @db.VarChar(80)
+  trackingUrl       String?       @map("tracking_url") @db.VarChar(500)
   status            OrderStatus   @default(PENDING)
   paymentStatus     PaymentStatus @default(PENDING) @map("payment_status")
   paymentMethod     PaymentMethod @default(COD) @map("payment_method")
@@ -235,6 +579,13 @@ model Order {
   shippingAddress Address     @relation(fields: [shippingAddressId], references: [id], onDelete: Restrict)
   items           OrderItem[]
 
+  organization   Organization?   @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  ledgerEntries  LedgerEntry[]
+  walletEntries  WalletEntry[]
+  reimbursement  Reimbursement?
+  supportTickets SupportTicket[]
+
+  @@index([orgId, placedAt])
   @@index([userId, placedAt])
   @@index([status])
   @@map("orders")
@@ -244,25 +595,224 @@ model Order {
 /// The product itself lives in the DealBerg products API, so everything needed to show the
 /// order later (name, SKU, image, MRP) is copied here.
 model OrderItem {
-  id          BigInt   @id @default(autoincrement())
-  orderId     BigInt   @map("order_id")
+  id               BigInt   @id @default(autoincrement())
+  orderId          BigInt   @map("order_id")
   /// Product id in the DealBerg products API (no foreign key).
-  productId   BigInt   @map("product_id")
-  productName String   @map("product_name") @db.VarChar(200)
-  sku         String?  @db.VarChar(50)
-  imageUrl    String?  @map("image_url") @db.VarChar(500)
-  unitMrp     Decimal? @map("unit_mrp") @db.Decimal(12, 2)
-  quantity    Int
-  unitPrice   Decimal  @map("unit_price") @db.Decimal(12, 2)
-  taxRate     Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
-  taxAmount   Decimal  @default(0) @map("tax_amount") @db.Decimal(12, 2)
-  totalPrice  Decimal  @map("total_price") @db.Decimal(12, 2)
+  productId        BigInt   @map("product_id")
+  productName      String   @map("product_name") @db.VarChar(200)
+  sku              String?  @db.VarChar(50)
+  imageUrl         String?  @map("image_url") @db.VarChar(500)
+  unitMrp          Decimal? @map("unit_mrp") @db.Decimal(12, 2)
+  quantity         Int
+  /// What the employee pays per unit. Any offer is already taken off.
+  unitPrice        Decimal  @map("unit_price") @db.Decimal(12, 2)
+  /// Member price before any offer. list_price − unit_price is paid by whoever owns the catalog or coupon.
+  listPrice        Decimal? @map("list_price") @db.Decimal(12, 2)
+  /// The catalog it was bought from. It can be there without a discount (a NONE or COUPON catalog).
+  catalogId        BigInt?  @map("catalog_id")
+  couponId         BigInt?  @map("coupon_id")
+  priceChallengeId BigInt?  @map("price_challenge_id")
+  /// Cashback this line earns once the order is delivered and paid.
+  cashbackAmount   Decimal  @default(0) @map("cashback_amount") @db.Decimal(12, 2)
+  cashbackPayer    Payer?   @map("cashback_payer")
+  taxRate          Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount        Decimal  @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalPrice       Decimal  @map("total_price") @db.Decimal(12, 2)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Restrict: a catalog that has been used in an order is part of a financial record.
+  catalog Catalog? @relation(fields: [catalogId], references: [id], onDelete: Restrict)
 
+  priceChallenge PriceChallenge? @relation(fields: [priceChallengeId], references: [id], onDelete: Restrict)
+  coupon         Coupon?         @relation(fields: [couponId], references: [id], onDelete: Restrict)
+
+  @@index([priceChallengeId])
+  @@index([couponId])
   @@index([orderId])
   @@index([productId])
+  @@index([catalogId])
   @@map("order_items")
+}
+
+// ─────────────────────── Money trail ───────────────────────
+
+/// Append-only: who bore which amount. Rows are never edited or deleted; a cancellation or return
+/// adds a new row with the opposite sign. `key` is unique, so no event can be recorded twice.
+model LedgerEntry {
+  id        BigInt     @id @default(autoincrement())
+  key       String     @unique @db.VarChar(80)
+  type      LedgerType
+  payer     Payer
+  amount    Decimal    @db.Decimal(12, 2)
+  orgId     BigInt?    @map("org_id")
+  userId    BigInt     @map("user_id")
+  orderId   BigInt     @map("order_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@index([orderId])
+  @@map("ledger_entries")
+}
+
+/// Append-only. A person's wallet balance is the sum of their rows.
+model WalletEntry {
+  id        BigInt          @id @default(autoincrement())
+  key       String          @unique @db.VarChar(80)
+  type      WalletEntryType
+  amount    Decimal         @db.Decimal(12, 2) // + into the wallet, − out of it
+  userId    BigInt          @map("user_id")
+  orderId   BigInt          @map("order_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([orderId])
+  @@map("wallet_entries")
+}
+
+/// BYOD: created when the order is delivered and paid. The company pays the employee itself.
+model Reimbursement {
+  id          BigInt              @id @default(autoincrement())
+  orderId     BigInt              @unique @map("order_id")
+  userId      BigInt              @map("user_id")
+  orgId       BigInt              @map("org_id")
+  amount      Decimal             @db.Decimal(12, 2)
+  status      ReimbursementStatus @default(REQUESTED)
+  note        String?             @db.VarChar(300)
+  reference   String?             @db.VarChar(100)
+  decidedById BigInt?             @map("decided_by_id")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user         User         @relation("ReimbursementUser", fields: [userId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  decidedBy    User?        @relation("ReimbursementDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([orgId, status])
+  @@map("reimbursements")
+}
+
+// ─────────────────────── Price challenges ───────────────────────
+
+model PriceChallenge {
+  id              BigInt          @id @default(autoincrement())
+  userId          BigInt          @map("user_id")
+  orgId           BigInt?         @map("org_id")
+  productId       BigInt          @map("product_id")
+  productName     String          @map("product_name") @db.VarChar(200)
+  imageUrl        String?         @map("image_url") @db.VarChar(500)
+  quantity        Int
+  /// What this person would have paid per unit when they challenged.
+  ourUnitPrice    Decimal         @map("our_unit_price") @db.Decimal(12, 2)
+  /// Opened only when a DealBerg reviewer asks, through src/server/scraper (robots.txt, no private addresses).
+  competitorUrl   String          @map("competitor_url") @db.VarChar(1000)
+  status          ChallengeStatus @default(SUBMITTED)
+  approvedPrice   Decimal?        @map("approved_price") @db.Decimal(12, 2)
+  offerValidUntil DateTime?       @map("offer_valid_until")
+  rejectReason    String?         @map("reject_reason") @db.VarChar(300)
+  reviewedById    BigInt?         @map("reviewed_by_id")
+  slaDueAt        DateTime        @map("sla_due_at")
+  respondedAt     DateTime?       @map("responded_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  user         User          @relation("ChallengeUser", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  reviewedBy   User?         @relation("ChallengeReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  orderItems   OrderItem[]
+
+  @@index([status, slaDueAt])
+  @@index([userId, createdAt])
+  @@map("price_challenges")
+}
+
+// ─────────────────────── Product requests & support ───────────────────────
+
+/// "Please stock this": a product an employee wants that DealBerg doesn't sell yet.
+model ProductRequest {
+  id          BigInt               @id @default(autoincrement())
+  userId      BigInt               @map("user_id")
+  /// The company the employee belonged to when asking.
+  orgId       BigInt?              @map("org_id")
+  productName String               @map("product_name") @db.VarChar(200)
+  brand       String?              @db.VarChar(100)
+  /// Where they saw it, if anywhere. Stored only; never opened by the server.
+  productUrl  String?              @map("product_url") @db.VarChar(1000)
+  quantity    Int                  @default(1)
+  notes       String?              @db.VarChar(1000)
+  status      ProductRequestStatus @default(NEW)
+  /// DealBerg's reply, shown to the employee (e.g. why it was declined).
+  adminNote   String?              @map("admin_note") @db.VarChar(1000)
+  handledById BigInt?              @map("handled_by_id")
+  handledAt   DateTime?            @map("handled_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  user         User          @relation("ProductRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  handledBy    User?         @relation("ProductRequestHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@map("product_requests")
+}
+
+/// An employee asks DealBerg for help (an order, a payment, their account...).
+model SupportTicket {
+  id          BigInt         @id @default(autoincrement())
+  userId      BigInt         @map("user_id")
+  orgId       BigInt?        @map("org_id")
+  /// The order it's about, if any (must be the employee's own).
+  orderId     BigInt?        @map("order_id")
+  category    TicketCategory @default(OTHER)
+  subject     String         @db.VarChar(150)
+  message     String         @db.VarChar(5000)
+  status      TicketStatus   @default(OPEN)
+  /// DealBerg's answer, shown to the employee.
+  resolution  String?        @db.VarChar(2000)
+  handledById BigInt?        @map("handled_by_id")
+  resolvedAt  DateTime?      @map("resolved_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  user         User          @relation("TicketUser", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  handledBy    User?         @relation("TicketHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@map("support_tickets")
+}
+
+// ─────────────────────── Emails ───────────────────────
+
+/// Emails waiting to be sent. Written in the same transaction as the event that causes them, so an
+/// email is never lost and never sent for something that didn't happen.
+model EmailOutbox {
+  id            BigInt      @id @default(autoincrement())
+  key           String      @unique @db.VarChar(80)
+  to            String      @db.VarChar(150)
+  subject       String      @db.VarChar(200)
+  body          String      @db.Text
+  status        EmailStatus @default(PENDING)
+  attempts      Int         @default(0)
+  nextAttemptAt DateTime    @default(now()) @map("next_attempt_at")
+  lastError     String?     @map("last_error") @db.VarChar(500)
+  sentAt        DateTime?   @map("sent_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@index([status, nextAttemptAt])
+  @@map("email_outbox")
 }
 
 // ─────────────────────── Auth (not in the PDF) ───────────────────────

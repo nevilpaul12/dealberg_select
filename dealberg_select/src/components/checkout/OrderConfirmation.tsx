@@ -12,7 +12,7 @@ import { formatAddress } from "@/lib/addresses";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { formatDateTime, formatINR, formatPhone } from "@/lib/format";
-import { canCancel, cancelOrder, ORDER_STATUS, PAYMENT_METHODS, paymentLabel, useOrder } from "@/lib/orders";
+import { canCancel, cancelOrder, ORDER_STATUS, PAYMENT_METHODS, paymentLabel, REIMBURSEMENT_LABEL, useOrder } from "@/lib/orders";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -35,10 +35,10 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <h1 className="font-heading text-2xl font-bold text-ink">Order not found</h1>
-        <p className="mt-2 text-sm text-ink/60">
+        <p className="mt-2 text-sm text-ink/70">
           We couldn&apos;t find order {orderId} for this account. Check you&apos;re logged in with the account that placed it.
         </p>
-        <Link href="/account#orders" className="mt-6 inline-flex h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-white">
+        <Link href="/account#orders" className="mt-6 inline-flex h-11 items-center rounded-lg bg-brand px-6 text-sm font-semibold text-white">
           View my orders
         </Link>
       </div>
@@ -80,18 +80,15 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
     <div className="px-5 md:px-10 xl:px-16 py-8 md:py-12">
       <CheckoutSteps current={3} />
 
-      <div className="mt-8 rounded-3xl border border-line p-6 text-center md:p-10">
-        <span className="mx-auto grid size-16 place-items-center rounded-full bg-success/10 text-success">
-          <CheckCircle2 className="size-8" />
-        </span>
-        <h1 className="mt-5 font-heading text-[28px] font-bold tracking-tight text-ink md:text-4xl">
+      <div className="mt-8 rounded-2xl bg-ink p-6 text-white md:p-10">
+        <h1 className="font-heading text-4xl font-extrabold leading-tight [font-stretch:120%] md:text-6xl">
           {cancelled ? `Order ${status.label.toLowerCase()}` : order.status === "PENDING" ? "Order placed!" : status.label}
         </h1>
-        <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink/65">
+        <p className="mt-3 max-w-xl text-lg leading-relaxed">
           Thank you{session ? `, ${session.name.split(" ")[0]}` : ""}. We&apos;ve sent your order details to{" "}
-          <span className="font-semibold text-ink">{order.userEmail ?? session?.email}</span> and will share tracking once it ships.
+          <span className="font-semibold">{order.userEmail ?? session?.email}</span> and will share tracking once it ships.
         </p>
-        <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-xl bg-surface px-5 py-3 text-sm">
+        <div className="mt-6 inline-flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-white px-5 py-3 text-base text-ink">
           <span>
             Order <span className="font-mono font-semibold text-ink">{order.id}</span>
           </span>
@@ -121,15 +118,16 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
                         width={56}
                         height={56}
                         loading="eager"
-                        className="size-14 shrink-0 rounded-lg bg-surface object-cover"
+                        className="size-14 shrink-0 rounded-lg bg-white object-contain"
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <LineLink href={l.productId && `/product/${l.productId}`} className="text-sm font-medium text-ink hover:text-brand">
+                      <LineLink href={l.productId && `/product/${l.productId}`} className="text-sm font-medium text-ink underline-offset-4 hover:underline">
                         {l.name}
                       </LineLink>
-                      <p className="text-xs text-ink/55">
+                      <p className="text-xs text-ink/70">
                         {l.qty} × {formatINR(l.unitPrice)}
+                        {l.offer && <span className="text-success"> · {l.offer.name}: {formatINR(l.offer.saved)} off</span>}
                       </p>
                     </div>
                     <p className="text-sm font-semibold text-ink">{formatINR(l.lineTotal)}</p>
@@ -139,21 +137,39 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
             </ul>
             <dl className="mt-2 space-y-1.5 border-t border-line pt-4 text-sm">
               <div className="flex justify-between">
-                <dt className="text-ink/60">Subtotal</dt>
+                <dt className="text-ink/70">Subtotal</dt>
                 <dd className="text-ink">{formatINR(order.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-ink/60">Delivery</dt>
+                <dt className="text-ink/70">Delivery</dt>
                 <dd className={order.delivery ? "text-ink" : "text-success"}>{order.delivery ? formatINR(order.delivery) : "Free"}</dd>
               </div>
               <div className="flex justify-between text-xs">
-                <dt className="text-ink/50">Includes GST</dt>
-                <dd className="text-ink/50">{formatINR(order.taxAmount)}</dd>
+                <dt className="text-ink/70">Includes GST</dt>
+                <dd className="text-ink/70">{formatINR(order.taxAmount)}</dd>
               </div>
               <div className="flex justify-between pt-1 text-base">
                 <dt className="font-semibold text-ink">Total</dt>
                 <dd className="font-heading font-bold text-ink">{formatINR(order.total)}</dd>
               </div>
+              {order.walletUsed > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink/70">Paid from your wallet</dt>
+                  <dd className="text-success">− {formatINR(order.walletUsed)}</dd>
+                </div>
+              )}
+              {order.cashback > 0 && !cancelled && (
+                <div className="flex justify-between">
+                  <dt className="text-ink/70">Cashback {order.status === "DELIVERED" && order.paymentStatus === "PAID" ? "in your wallet" : "after delivery and payment"}</dt>
+                  <dd className="text-success">{formatINR(order.cashback)}</dd>
+                </div>
+              )}
+              {order.refundDue > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink/70">Refund {order.paymentStatus === "REFUNDED" ? "paid" : "to come"}</dt>
+                  <dd className="text-ink">{formatINR(order.refundDue)}</dd>
+                </div>
+              )}
             </dl>
           </section>
 
@@ -168,14 +184,14 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
                   <span
                     className={cn(
                       "relative grid size-8 shrink-0 place-items-center rounded-full",
-                      done ? "bg-success text-white" : "bg-surface text-ink/40"
+                      done ? "bg-success text-white" : "bg-surface text-ink/70"
                     )}
                   >
                     {done ? <Icon className="size-4" /> : <Circle className="size-3" />}
                   </span>
                   <div>
                     <p className={cn("text-sm font-semibold", done ? "text-ink" : "text-ink/70")}>{title}</p>
-                    <p className="text-xs text-ink/50">{text}</p>
+                    <p className="text-xs text-ink/70">{text}</p>
                   </div>
                 </li>
               ))}
@@ -188,7 +204,7 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
             <InfoCard icon={MapPin} title="Delivery address">
               <p className="font-semibold text-ink">{order.shippingAddress.contactName}</p>
               <p>{formatAddress(order.shippingAddress)}</p>
-              <p className="mt-1 text-xs text-ink/50">{formatPhone(order.shippingAddress.phone)}</p>
+              <p className="mt-1 text-xs text-ink/70">{formatPhone(order.shippingAddress.phone)}</p>
             </InfoCard>
           )}
           {order.paymentMethod && (
@@ -197,6 +213,31 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
                 {paymentLabel(order.paymentMethod)} · {order.paymentStatus === "PAID" ? "Paid" : order.paymentStatus === "REFUNDED" ? "Refunded" : order.paymentStatus === "FAILED" ? "Payment failed" : "Payment pending"}
               </p>
               {order.paymentMethod in PAYMENT_METHODS && <p>{PAYMENT_METHODS[order.paymentMethod as keyof typeof PAYMENT_METHODS].text}</p>}
+            </InfoCard>
+          )}
+          {order.tracking && (
+            <InfoCard icon={Truck} title="Tracking">
+              <p className="font-semibold text-ink">{[order.tracking.carrier, order.tracking.number].filter(Boolean).join(" · ")}</p>
+              {order.tracking.url && (
+                <a href={order.tracking.url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand underline underline-offset-2">
+                  Track shipment
+                </a>
+              )}
+            </InfoCard>
+          )}
+          {order.byod && (
+            <InfoCard icon={Wallet} title="Bring your own device">
+              {order.reimbursement ? (
+                <>
+                  <p className="font-semibold text-ink">
+                    {formatINR(order.reimbursement.amount)} · {REIMBURSEMENT_LABEL[order.reimbursement.status]}
+                  </p>
+                  {order.reimbursement.reference && <p>Reference: {order.reimbursement.reference}</p>}
+                  {order.reimbursement.note && <p>{order.reimbursement.note}</p>}
+                </>
+              ) : (
+                <p>{cancelled ? "No reimbursement: this order was cancelled or returned." : "Your claim is sent to your admin once the order is delivered and paid."}</p>
+              )}
             </InfoCard>
           )}
           {order.notes && (
@@ -210,20 +251,20 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
                 type="button"
                 onClick={() => void cancel()}
                 disabled={cancelling}
-                className="flex h-11 items-center justify-center rounded-full border border-sale/30 text-sm font-semibold text-sale transition hover:bg-sale-soft disabled:opacity-60"
+                className="flex h-11 items-center justify-center rounded-lg border border-sale/30 text-sm font-semibold text-sale transition hover:bg-sale-soft disabled:opacity-60"
               >
                 {cancelling ? "Cancelling…" : "Cancel order"}
               </button>
             )}
             <Link
               href="/account#orders"
-              className="flex h-11 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep"
+              className="flex h-11 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep"
             >
               View my orders
             </Link>
             <Link
               href="/shop"
-              className="flex h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink transition hover:bg-surface"
+              className="flex h-11 items-center justify-center rounded-lg border border-line text-sm font-semibold text-ink transition hover:bg-surface"
             >
               Continue shopping
             </Link>
@@ -237,7 +278,7 @@ export function OrderConfirmation({ orderId }: { orderId: string }) {
 function InfoCard({ icon: Icon, title, children }: { icon: typeof MapPin; title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-line p-5">
-      <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink/50">
+      <h2 className="flex items-center gap-2 text-xs font-semibold  text-ink/70">
         <Icon className="size-4 text-brand" /> {title}
       </h2>
       <div className="mt-3 space-y-0.5 text-sm text-ink/70">{children}</div>

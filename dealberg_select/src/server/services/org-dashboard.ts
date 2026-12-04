@@ -1,6 +1,6 @@
 // Numbers for the "My organisation" dashboard (ORG_ADMIN).
 //
-// Every query is filtered to ONE org (orders reach it through the user who placed them),
+// Every query is filtered to ONE org (each order keeps the company it was placed in),
 // so an admin can never see another organisation's figures.
 //
 // "This month" means the calendar month in India time (Asia/Kolkata). Timestamps are stored
@@ -46,15 +46,14 @@ export async function getOrgDashboard(orgId: bigint) {
              COUNT(*)::int        AS orders,
              SUM(o.total_amount)  AS spend
       FROM orders o
-      JOIN users u ON u.id = o.user_id
-      WHERE u.org_id = ${orgId}
+      WHERE o.org_id = ${orgId}
         AND o.placed_at >= ${monthStart(chartFrom)}
         AND o.status NOT IN ('CANCELLED', 'RETURNED')
       GROUP BY 1
       ORDER BY 1`,
 
     prisma.order.findMany({
-      where: { user: { orgId } },
+      where: { orgId },
       orderBy: { placedAt: "desc" },
       take: 6,
       select: {

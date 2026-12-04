@@ -8,6 +8,8 @@
 // route() wrapper turns it into the right status code. No try/catch in handlers.
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import type { NextRequest } from "next/server";
 import { ZodError, type z } from "zod";
 
@@ -120,18 +122,25 @@ function uniqueFields(err: Prisma.PrismaClientKnownRequestError) {
 
 // ───────────────────────── Wrapper ─────────────────────────
 
+/** The request being handled, so guards can check the method without every handler passing it. */
+const currentRequest = new AsyncLocalStorage<{ method: string; pathname: string }>();
+
+/** Method and path of the request this code is running for (undefined outside a route handler). */
+export const requestInfo = () => currentRequest.getStore();
+
 /**
  * Wrap every exported handler:  export const GET = route(async (req, ctx) => ok(...))
  * Catches anything thrown inside and converts it with toErrorResponse().
  */
 export function route<Ctx = unknown>(handler: (req: NextRequest, ctx: Ctx) => Promise<Response>) {
-  return async (req: NextRequest, ctx: Ctx): Promise<Response> => {
-    try {
-      return await handler(req, ctx);
-    } catch (err) {
-      return toErrorResponse(err);
-    }
-  };
+  return async (req: NextRequest, ctx: Ctx): Promise<Response> =>
+    currentRequest.run({ method: req.method, pathname: req.nextUrl.pathname }, async () => {
+      try {
+        return await handler(req, ctx);
+      } catch (err) {
+        return toErrorResponse(err);
+      }
+    });
 }
 
 // ───────────────────────── Input parsing ─────────────────────────

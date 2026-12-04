@@ -6,7 +6,8 @@
 //   try { const cart = await api<ApiCart>("/api/cart"); }
 //   catch (e) { if (e instanceof ApiError && e.status === 401) ... }
 //
-// Dummy login mode: auth uses the httpOnly dummy session cookie; 15-min refresh retry is commented out.
+// Auth uses httpOnly cookies. When the 15-minute access token runs out, a request gets a 401,
+// we refresh once (shared by all requests waiting on it) and retry.
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
 
 let onSessionExpired: (() => void) | null = null;
 
@@ -28,7 +29,6 @@ export function setSessionExpiredHandler(handler: () => void) {
   onSessionExpired = handler;
 }
 
-/*
 let refreshInFlight: Promise<boolean> | null = null;
 
 function refreshAccessToken(): Promise<boolean> {
@@ -42,7 +42,6 @@ function refreshAccessToken(): Promise<boolean> {
   }
   return refreshInFlight;
 }
-*/
 
 async function sendRequest(path: string, { method = "GET", body, signal }: Options): Promise<Response> {
   try {
@@ -66,16 +65,14 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
 
 /** Like api() but also returns `meta` (pagination). */
 export async function apiRaw<T>(path: string, opts: Options = {}): Promise<{ data: T; meta?: PageMeta }> {
-  const res = await sendRequest(path, opts);
+  let res = await sendRequest(path, opts);
 
-  /*
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       res = await sendRequest(path, opts);
     }
   }
-  */
 
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     onSessionExpired?.();
@@ -94,7 +91,7 @@ export const errorMessage = (err: unknown) => (err instanceof Error ? err.messag
 
 // ───────────────────────── Wire types ─────────────────────────
 
-import type { CatalogBrand, Product } from "@/types";
+import type { CatalogBrand, Product, ProductOffer } from "@/types";
 
 /** GET /api/catalog/products */
 export type ApiProductPage = {
@@ -149,13 +146,14 @@ export type ApiAddress = {
 /** Cart lines embed the catalogue product (null if it has left the catalogue). */
 export type ApiCartProduct = Product;
 
-export type ApiCartIssue = "UNAVAILABLE" | "OUT_OF_STOCK" | "INSUFFICIENT_STOCK";
+export type ApiCartIssue = "UNAVAILABLE" | "OUT_OF_STOCK" | "INSUFFICIENT_STOCK" | "LIMIT_EXCEEDED";
 
 export type ApiCart = {
   items: {
     productId: string;
     quantity: number;
     product: ApiCartProduct | null;
+    offer: (Omit<ProductOffer, "listPrice"> & { listPrice: Money }) | null;
     unitPrice: Money;
     lineTotal: Money;
     mrpTotal: Money;
@@ -170,14 +168,43 @@ export type ApiCart = {
     shippingCharge: Money;
     totalAmount: Money;
     savings: Money;
+    /** Cashback this cart would earn after delivery, before any wallet money is used. */
+    cashback: Money;
     freeDeliveryFrom: Money;
   };
   canCheckout: boolean;
+  /** Only when a coupon was sent (POST /api/coupons/preview). */
+  coupon?: { name: string; percent: Money; max: Money | null; used: boolean } | null;
 };
 
 export type ApiOrderStatus = "PENDING" | "CONFIRMED" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 export type ApiPaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
 export type ApiPaymentMethod = "COD" | "UPI" | "CARD";
+
+export type ApiReimbursementStatus = "REQUESTED" | "APPROVED" | "REJECTED" | "PAID" | "CANCELLED" | "RECOVERY_DUE";
+
+export type ApiChallenge = {
+  id: string;
+  productId: string;
+  productName: string;
+  imageUrl: string | null;
+  quantity: number;
+  ourUnitPrice: Money;
+  competitorUrl: string;
+  status: "SUBMITTED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+  approvedPrice: Money | null;
+  offerValidUntil: string | null;
+  rejectReason: string | null;
+  slaDueAt: string;
+  respondedAt: string | null;
+  createdAt: string;
+  expired: boolean;
+};
+
+export type ApiWallet = {
+  balance: Money;
+  entries: { id: string; type: "EARNED" | "REDEEMED" | "RESTORED" | "REVERSED"; amount: Money; createdAt: string; order: { orderNumber: string } }[];
+};
 
 /** A snapshot taken when the order was placed (the catalogue may have changed since). */
 export type ApiOrderItem = {
@@ -188,8 +215,13 @@ export type ApiOrderItem = {
   quantity: number;
   unitPrice: Money;
   unitMrp: Money | null;
+  /** Member price before any offer (null on orders from before offers existed). */
+  listPrice?: Money | null;
+  catalog?: { id: string; name: string; orgId: string | null } | null;
+  coupon?: { id: string; name: string; code: string; orgId: string | null } | null;
   totalPrice: Money;
   taxAmount?: Money;
+  cashbackAmount?: Money;
 };
 
 export type ApiOrder = {
@@ -202,6 +234,13 @@ export type ApiOrder = {
   taxAmount: Money;
   shippingCharge: Money;
   totalAmount: Money;
+  walletUsed?: Money;
+  purchaseType?: "STANDARD" | "BYOD";
+  refundDue?: Money | null;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  trackingUrl?: string | null;
+  reimbursement?: { status: ApiReimbursementStatus; amount: Money; reference: string | null; note: string | null } | null;
   notes: string | null;
   placedAt: string;
   items: ApiOrderItem[];

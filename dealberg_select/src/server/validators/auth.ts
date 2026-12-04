@@ -11,9 +11,3 @@ export const verifyOtpSchema = z.object({
   firstName: z.string().trim().min(1).max(50).optional(),
   lastName: z.string().trim().min(1).max(50).optional(),
 });
-
-export const dummyLoginSchema = z.object({
-  email: emailField,
-  firstName: z.string().trim().min(1).max(50).optional(),
-  lastName: z.string().trim().min(1).max(50).optional(),
-});

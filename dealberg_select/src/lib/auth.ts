@@ -87,14 +87,6 @@ export function useSessionStatus(): SessionStatus {
 
 // ---------- Actions ----------
 
-/** Instant dummy login while OTP/JWT auth is commented out. */
-export async function dummySignIn(input: { email: string; firstName?: string; lastName?: string }) {
-  const user = await api<ApiUser>("/api/auth/dummy", { method: "POST", body: input });
-  const session = toSession(user);
-  setState({ status: "authenticated", session });
-  return session;
-}
-
 /** Step 1: email → the server checks eligibility and sends a 6-digit code. */
 export const requestLoginCode = (email: string) => api<ApiOtpRequest>("/api/auth/otp/request", { method: "POST", body: { email } });
 

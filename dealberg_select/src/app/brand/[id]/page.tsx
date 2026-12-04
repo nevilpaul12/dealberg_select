@@ -7,7 +7,9 @@ import { notFound } from "next/navigation";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { formatINR } from "@/lib/format";
+import { getCurrentUser } from "@/server/auth/guards";
 import { getBrand, getBrandsWithProducts, queryProducts } from "@/server/catalog";
+import { getOfferBook } from "@/server/services/offers";
 
 /** How many products the brand page lists before pointing to the shop. */
 const SHOWN = 60;
@@ -22,9 +24,10 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
   const { id } = await params;
   const brand = await getBrand(id);
   if (!brand) notFound();
+  const book = await getOfferBook(await getCurrentUser());
   const [{ products: items, total }, allBrands] = await Promise.all([
-    queryProducts({ brands: [id], size: SHOWN }),
-    getBrandsWithProducts(),
+    queryProducts({ brands: [id], size: SHOWN }, book),
+    getBrandsWithProducts(book),
   ]);
   const from = items.length ? Math.min(...items.map((p) => p.price)) : null;
   const categories = [...new Set(items.map((p) => p.category.name))];
@@ -32,31 +35,29 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
   return (
     <div className="px-5 py-8 md:px-10 md:py-12 xl:px-16">
       <nav aria-label="Breadcrumb">
-        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/55">
+        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink/70">
           <li>
             <Link href="/" className="hover:text-ink">
               Home
             </Link>
           </li>
-          <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+          <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
           <li>
             <Link href="/#brands" className="hover:text-ink">
               Brands
             </Link>
           </li>
-          <ChevronRight className="size-3.5 text-ink/30" aria-hidden />
+          <ChevronRight className="size-3.5 text-ink/70" aria-hidden />
           <li aria-current="page" className="font-medium text-ink">
             {brand.name}
           </li>
         </ol>
       </nav>
 
-      <header className="relative mt-6 overflow-hidden rounded-3xl border border-line bg-white p-5 md:p-6">
-        <span className="absolute inset-x-0 top-0 h-[2px] bg-brand-gradient opacity-80" aria-hidden />
+      <header className="relative mt-6 overflow-hidden rounded-2xl border border-line bg-white p-5 md:p-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
           {/* Logo tile */}
           <div className="relative grid h-28 w-full shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-surface px-6 sm:w-56 md:h-32" aria-hidden>
-            <div className="bg-dot-grid pointer-events-none absolute inset-0 opacity-60" />
             {brand.logo ? (
               <Image src={brand.logo} alt="" width={180} height={80} className="relative h-16 w-auto max-w-[180px] object-contain md:h-20" />
             ) : (
@@ -66,7 +67,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
 
           {/* Details */}
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-ink/45">{categories.slice(0, 3).join(" · ") || "Brand"}</p>
+            <p className="text-xs font-medium text-ink/70">{categories.slice(0, 3).join(" · ") || "Brand"}</p>
             <h1 className="mt-1.5 font-heading text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">{brand.name}</h1>
             <ul className="mt-4 flex flex-wrap gap-2 text-xs">
               {[
@@ -76,7 +77,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
                 { icon: BadgeCheck, text: "Genuine products" },
               ].map(({ icon: Icon, text }) => (
                 <li key={text} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 font-medium text-ink/70">
-                  <Icon className="size-3.5 text-ink/45" /> {text}
+                  <Icon className="size-3.5 text-ink/70" /> {text}
                 </li>
               ))}
             </ul>
@@ -105,13 +106,13 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
             <div className="flex w-full gap-2 sm:w-auto">
               <a
                 href="#brand-products"
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-4 text-sm font-medium text-white transition hover:bg-brand-deep sm:flex-none"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-medium text-white transition hover:bg-brand-deep sm:flex-none"
               >
                 Shop products <ArrowDown className="size-4" />
               </a>
               <Link
                 href="/#brands"
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-line px-4 text-sm font-medium text-ink/70 transition hover:border-ink/25 hover:text-ink sm:flex-none"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-4 text-sm font-medium text-ink/70 transition hover:border-ink/25 hover:text-ink sm:flex-none"
               >
                 <ArrowLeft className="size-4" /> All brands
               </Link>
@@ -121,7 +122,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
       </header>
 
       {items.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-ink/55">No products from {brand.name} right now.</p>
+        <p className="mt-10 text-center text-sm text-ink/70">No products from {brand.name} right now.</p>
       ) : (
         <>
           <ul id="brand-products" className="mt-10 grid scroll-mt-28 grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-6">
@@ -135,7 +136,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
             <div className="mt-10 text-center">
               <Link
                 href={`/shop?brand=${brand.id}`}
-                className="inline-flex h-11 items-center rounded-full border border-line px-6 text-sm font-medium text-ink transition hover:border-ink hover:bg-ink hover:text-white"
+                className="inline-flex h-11 items-center rounded-lg border border-line px-6 text-sm font-medium text-ink transition hover:border-brand hover:bg-brand hover:text-white"
               >
                 See all {total} {brand.name} products
               </Link>
@@ -145,7 +146,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
       )}
 
       <section className="mt-16 border-t border-line pt-10" aria-labelledby="more-brands">
-        <h2 id="more-brands" className="text-xs font-medium uppercase tracking-[0.18em] text-ink/45">
+        <h2 id="more-brands" className="text-xs font-medium text-ink/70">
           More brands
         </h2>
         <ul className="mt-5 flex flex-wrap gap-2">
@@ -156,7 +157,7 @@ export default async function BrandPage({ params }: PageProps<"/brand/[id]">) {
                 <Link
                   href={`/brand/${b.id}`}
                   aria-label={b.name}
-                  className="group inline-flex h-12 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-medium text-ink/75 transition hover:border-ink/40 hover:text-ink hover:shadow-sm"
+                  className="group inline-flex h-12 items-center gap-2 rounded-lg border border-line bg-white px-5 text-sm font-medium text-ink/75 transition hover:border-ink/40 hover:text-ink hover:shadow-sm"
                 >
                   {b.logo && <Image src={b.logo} alt="" width={24} height={24} className="size-6 object-contain opacity-70 grayscale transition group-hover:opacity-100 group-hover:grayscale-0" />}
                   {b.name}

@@ -10,6 +10,8 @@
 // it re-reads each product live (see getLiveProduct).
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
+import { bestOffer, type OfferBook } from "@/server/services/offer-price";
 import type { CatalogBrand, CatalogCategory, CatalogSuperCategory, Product, ProductDetail } from "@/types";
 
 import {
@@ -96,6 +98,7 @@ export const toSummary = (p: ProductDetail): Product => ({
   image: p.image,
   images: p.images,
   price: p.price,
+  offer: p.offer,
   mrp: p.mrp,
   taxRate: p.taxRate,
   stock: p.stock,
@@ -167,6 +170,24 @@ export async function getCatalog(): Promise<Snapshot> {
   return snap;
 }
 
+// ───────────────────────── Prices for one person ─────────────────────────
+
+/**
+ * The snapshot is shared by everyone, so it holds member prices. This returns a COPY with one
+ * person's best offer applied; the shared product is never changed.
+ */
+export function withOffer<P extends Product>(p: P, book: OfferBook | null): P {
+  if (!book?.byProduct.has(p.id)) return p;
+  const best = bestOffer(new Prisma.Decimal(p.price.toFixed(2)), p.id, book);
+  if (!best) return p;
+  const { offer, unitPrice, left } = best;
+  return {
+    ...p,
+    price: unitPrice.toNumber(),
+    offer: { name: offer.catalogName, payer: offer.payer, listPrice: p.price, left: Number.isFinite(left) ? left : null },
+  };
+}
+
 // ───────────────────────── Queries ─────────────────────────
 
 export type ProductQuery = {
@@ -194,17 +215,20 @@ function matches(p: Product, q: string) {
     .every((word) => hay.includes(word));
 }
 
-export async function queryProducts(query: ProductQuery) {
+/** `book` = the viewer's offers, so filters and sorting use the prices they actually see. */
+export async function queryProducts(query: ProductQuery, book: OfferBook | null = null) {
   const { products } = await getCatalog();
   const q = query.q?.trim() ?? "";
 
   // Scope (super category / category / search) first: facets are counted within the scope.
-  const scoped = products.filter(
-    (p) =>
-      (!query.superCategory || p.superCategory.id === query.superCategory) &&
-      (!query.category || p.category.id === query.category) &&
-      (!q || matches(p, q)),
-  );
+  const scoped = products
+    .filter(
+      (p) =>
+        (!query.superCategory || p.superCategory.id === query.superCategory) &&
+        (!query.category || p.category.id === query.category) &&
+        (!q || matches(p, q)),
+    )
+    .map((p) => withOffer(p, book));
 
   const brandCounts = new Map<string, { brand: CatalogBrand; count: number }>();
   for (const p of scoped) {
@@ -252,8 +276,9 @@ export async function queryProducts(query: ProductQuery) {
   };
 }
 
-export async function getProduct(id: string) {
-  return (await getCatalog()).byId.get(id) ?? null;
+export async function getProduct(id: string, book: OfferBook | null = null) {
+  const product = (await getCatalog()).byId.get(id);
+  return product ? withOffer(product, book) : null;
 }
 
 export async function getSuperCategories() {
@@ -269,14 +294,14 @@ export async function findCategory(id: string) {
 }
 
 /** Brands that have at least one product here, with counts and starting price. */
-export async function getBrandsWithProducts() {
+export async function getBrandsWithProducts(book: OfferBook | null = null) {
   const { products } = await getCatalog();
   const map = new Map<string, { brand: CatalogBrand; count: number; from: number; sample: (string | null)[] }>();
   for (const p of products) {
     if (!p.brand) continue;
     const e = map.get(p.brand.id) ?? { brand: p.brand, count: 0, from: Infinity, sample: [] };
     e.count++;
-    e.from = Math.min(e.from, p.price);
+    e.from = Math.min(e.from, withOffer(p, book).price);
     if (e.sample.length < 3) e.sample.push(p.image);
     map.set(p.brand.id, e);
   }

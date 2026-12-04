@@ -86,7 +86,7 @@ export async function createOrganization(input: z.output<typeof createOrganizati
 }
 
 export async function updateOrganization(id: bigint, input: z.output<typeof updateOrganizationSchema>) {
-  const { primaryDomainId, address, ...fields } = input;
+  const { primaryDomainId, address, purchaseLimit, cashback, byod, ...fields } = input;
   const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, addressId: true } });
   if (!org) throw notFound("Organization");
 
@@ -99,6 +99,9 @@ export async function updateOrganization(id: bigint, input: z.output<typeof upda
     where: { id },
     data: {
       ...fields,
+      ...(purchaseLimit !== undefined && { purchaseLimitQty: purchaseLimit?.quantity ?? null, purchaseLimitPeriod: purchaseLimit?.period ?? null }),
+      ...(cashback !== undefined && { cashbackPercent: cashback?.percent ?? null, cashbackMax: cashback?.max ?? null }),
+      ...(byod && { byodMode: byod.mode, byodValue: "value" in byod ? byod.value : null }),
       // Prisma won't mix raw foreign keys (domainId: 5) with nested relation writes (address: {...})
       // in one update, so the primary domain is set through its relation as well.
       ...(primaryDomainId !== undefined && { primaryDomain: { connect: { id: primaryDomainId } } }),
@@ -129,7 +132,7 @@ export async function changeOrgStatus(id: bigint, next: OrgStatus) {
 export async function deleteOrganization(id: bigint) {
   const org = await prisma.organization.findUnique({ where: { id }, select: { addressId: true } });
   if (!org) throw notFound("Organization");
-  const orders = await prisma.order.count({ where: { user: { orgId: id } } });
+  const orders = await prisma.order.count({ where: { OR: [{ user: { orgId: id } }, { orgId: id }] } });
   if (orders) throw conflict("This organization's people have placed orders. Make it inactive instead of deleting it.", { orders });
 
   await prisma.$transaction(async (tx) => {

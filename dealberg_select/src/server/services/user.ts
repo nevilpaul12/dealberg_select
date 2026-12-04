@@ -12,6 +12,7 @@ export const userSelect = {
   lastName: true,
   phone: true,
   role: true,
+  adminAccess: true,
   gender: true,
   dob: true,
   joiningDate: true,
@@ -38,7 +39,9 @@ import { prisma } from "@/server/db";
 import { badRequest, forbidden, notFound, paginate } from "@/server/http";
 import type { adminCreateUserSchema, adminUpdateUserSchema, listUsersQuery } from "@/server/validators/user";
 
-function actorOrgId(actor: AuthUser) {
+import { emptyOrderCounts, orderCountsBy } from "./order-stats";
+
+export function actorOrgId(actor: AuthUser) {
   if (!actor.organization) throw forbidden();
   return actor.organization.id;
 }
@@ -53,11 +56,15 @@ export function userScope(actor: AuthUser): Prisma.UserWhereInput {
  * /organisation/employees page, so both apply exactly the same filters and scope.
  */
 export async function listUsers(actor: AuthUser, query: z.output<typeof listUsersQuery>) {
-  const { q, orgId, role, isActive, ...page } = query;
+  const { q, orgId, role, adminAccess, isActive, teamId, notInTeamId, ...page } = query;
   const where: Prisma.UserWhereInput = {
     ...(orgId && { orgId }),
     ...(role && { role }),
+    ...(adminAccess && { role: "SUPER_ADMIN", adminAccess }),
     ...(isActive !== undefined && { isActive }),
+    ...((teamId || notInTeamId) && {
+      teams: { ...(teamId && { some: { teamId } }), ...(notInTeamId && { none: { teamId: notInTeamId } }) },
+    }),
     ...(q && {
       OR: (["firstName", "lastName", "email", "phone"] as const).map((field) => ({ [field]: { contains: q, mode: "insensitive" } })),
     }),
@@ -68,7 +75,10 @@ export async function listUsers(actor: AuthUser, query: z.output<typeof listUser
     prisma.user.findMany({ where, select: userSelect, orderBy: [{ firstName: "asc" }, { id: "asc" }], skip, take }),
     prisma.user.count({ where }),
   ]);
-  return { users, meta: meta(total) };
+  // DealBerg staff see how many orders each person placed, shipped and delivered.
+  if (actor.role !== "SUPER_ADMIN") return { users, meta: meta(total) };
+  const counts = await orderCountsBy("userId", users.map((u) => u.id));
+  return { users: users.map((u) => ({ ...u, orderCounts: counts.get(u.id) ?? emptyOrderCounts() })), meta: meta(total) };
 }
 
 export async function findUserForAdmin(actor: AuthUser, id: bigint) {
@@ -106,6 +116,7 @@ export async function createUserByAdmin(actor: AuthUser, input: z.output<typeof 
 
   if (actor.role === "ORG_ADMIN") {
     if (data.role === "SUPER_ADMIN") throw forbidden("You can't create SUPER_ADMIN users");
+    if (data.adminAccess) throw forbidden("You can't set admin console access");
     const own = actorOrgId(actor);
     if (requestedOrgId !== undefined && requestedOrgId !== own) throw forbidden("You can only add users to your own organization");
     orgId = own;
@@ -123,11 +134,15 @@ export async function updateUserByAdmin(actor: AuthUser, id: bigint, input: z.ou
   const { orgId: requestedOrgId, ...data } = input;
 
   // Lock-out protection: an admin can't demote or deactivate themselves.
-  if (target.id === actor.id && ((data.role && data.role !== target.role) || data.isActive === false)) {
-    throw badRequest("You can't change your own role or deactivate yourself");
+  if (
+    target.id === actor.id &&
+    ((data.role && data.role !== target.role) || data.isActive === false || (data.adminAccess && data.adminAccess !== target.adminAccess))
+  ) {
+    throw badRequest("You can't change your own role or access, or deactivate yourself");
   }
   if (actor.role === "ORG_ADMIN") {
     if (data.role === "SUPER_ADMIN") throw forbidden("You can't grant SUPER_ADMIN");
+    if (data.adminAccess) throw forbidden("You can't change admin console access");
     if (requestedOrgId !== undefined && requestedOrgId !== targetOrgId) throw forbidden("You can't move users to another organization");
   }
 
@@ -136,7 +151,15 @@ export async function updateUserByAdmin(actor: AuthUser, id: bigint, input: z.ou
   const orgId = resolveOrg(role, requestedOrgId !== undefined ? requestedOrgId : role === "SUPER_ADMIN" ? null : targetOrgId);
   if (orgId && orgId !== targetOrgId) await assertOrgAndEmail(orgId, target.email);
 
-  return prisma.user.update({ where: { id }, data: { ...data, orgId }, select: userSelect });
+  // Leaving an organization means leaving its teams and its catalogs' audiences.
+  // Both happen in one transaction: never moved but still in the old ones.
+  return prisma.$transaction(async (tx) => {
+    if (orgId !== targetOrgId) {
+      await tx.teamMember.deleteMany({ where: { userId: id } });
+      await tx.catalogAudience.deleteMany({ where: { userId: id } });
+    }
+    return tx.user.update({ where: { id }, data: { ...data, orgId }, select: userSelect });
+  });
 }
 
 export async function deactivateUser(actor: AuthUser, id: bigint) {

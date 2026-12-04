@@ -14,7 +14,7 @@ export function MemberPricingNote({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex max-w-xl items-start gap-3.5 rounded-2xl border border-line bg-white/80 p-4 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.25)] backdrop-blur",
+        "flex max-w-xl items-start gap-3.5 rounded-2xl border border-line bg-white/80 p-4",
         className
       )}
       role="status"
@@ -34,7 +34,7 @@ export function MemberPricingNote({ className }: { className?: string }) {
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
               You&apos;re seeing {org.name} member prices
             </p>
-            <p className="mt-0.5 text-sm text-ink/55">
+            <p className="mt-0.5 text-sm text-ink/70">
               Because you&apos;re signed in as <span className="font-medium text-ink/75">{session.email}</span>, part of{" "}
               <span className="inline-flex items-center gap-1 font-medium text-ink/75">
                 <Building2 className="size-3.5" /> {org.name}
@@ -45,7 +45,7 @@ export function MemberPricingNote({ className }: { className?: string }) {
         ) : (
           <>
             <p className="text-sm font-semibold text-ink">You&apos;re seeing DealBerg member prices</p>
-            <p className="mt-0.5 text-sm text-ink/55">
+            <p className="mt-0.5 text-sm text-ink/70">
               Signed in as <span className="font-medium text-ink/75">{session.email}</span>. Use your work email to unlock
               your organisation&apos;s prices, if it&apos;s a DealBerg partner.
             </p>
@@ -61,7 +61,7 @@ export function MemberPriceTag({ className }: { className?: string }) {
   const org = useSession()?.organization;
   if (!org) return null;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white", className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-md bg-ink px-2.5 py-1 text-sm font-semibold text-white", className)}>
       <Building2 className="size-3" /> {org.name} member price
     </span>
   );

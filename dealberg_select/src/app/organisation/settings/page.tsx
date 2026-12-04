@@ -8,6 +8,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { type OrgSettings, OrgSettingsForm } from "@/components/organisation/OrgSettingsForm";
+import { BenefitsForm } from "@/components/organisation/BenefitsForm";
+import { PurchaseLimitForm } from "@/components/organisation/PurchaseLimitForm";
 import { NoAccess, OrgShell } from "@/components/organisation/OrgShell";
 import { getCurrentUser } from "@/server/auth/guards";
 import { prisma } from "@/server/db";
@@ -46,6 +48,15 @@ export default async function OrgSettingsPage() {
   return (
     <OrgShell org={me.organization} active="settings">
       <OrgSettingsForm org={settings} />
+      <PurchaseLimitForm
+        orgId={settings.id}
+        initial={org.purchaseLimitQty !== null && org.purchaseLimitPeriod !== null ? { quantity: org.purchaseLimitQty, period: org.purchaseLimitPeriod } : null}
+      />
+      <BenefitsForm
+        orgId={settings.id}
+        cashback={org.cashbackPercent && { percent: org.cashbackPercent.toNumber(), max: org.cashbackMax?.toNumber() ?? null }}
+        byod={{ mode: org.byodMode, value: org.byodValue?.toNumber() ?? null }}
+      />
     </OrgShell>
   );
 }

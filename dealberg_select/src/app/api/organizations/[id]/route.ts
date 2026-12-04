@@ -6,6 +6,7 @@
 import { requireRole } from "@/server/auth/guards";
 import { prisma } from "@/server/db";
 import { notFound, ok, parseBody, parseId, route } from "@/server/http";
+import { orderCounts } from "@/server/services/order-stats";
 import { assertCanViewOrg, deleteOrganization, orgDetailInclude, updateOrganization } from "@/server/services/organization";
 import { orgAdminUpdateOrganizationSchema, updateOrganizationSchema } from "@/server/validators/organization";
 
@@ -17,7 +18,8 @@ export const GET = route(async (_req, ctx: Ctx) => {
   assertCanViewOrg(user, id);
   const org = await prisma.organization.findUnique({ where: { id }, include: orgDetailInclude });
   if (!org) throw notFound("Organization");
-  return ok(org);
+  // DealBerg staff also see how many orders its people placed, and where those orders are now.
+  return ok(user.role === "SUPER_ADMIN" ? { ...org, orderCounts: await orderCounts({ orgId: id }) } : org);
 });
 
 export const PATCH = route(async (req, ctx: Ctx) => {

@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/server/auth/guards";
 import { prisma } from "@/server/db";
 import { created, ok, paginate, parseBody, parseQuery, route } from "@/server/http";
+import { emptyOrderCounts, orderCountsBy } from "@/server/services/order-stats";
 import { createOrganization } from "@/server/services/organization";
 import { createOrganizationSchema, listOrganizationsQuery } from "@/server/validators/organization";
 
@@ -30,7 +31,9 @@ export const GET = route(async (req) => {
     }),
     prisma.organization.count({ where }),
   ]);
-  return ok(orgs, meta(total));
+  // Orders placed / shipped / delivered by each org's people, in one GROUP BY for the page.
+  const counts = await orderCountsBy("orgId", orgs.map((o) => o.id));
+  return ok(orgs.map((o) => ({ ...o, orderCounts: counts.get(o.id) ?? emptyOrderCounts() })), meta(total));
 });
 
 export const POST = route(async (req) => {

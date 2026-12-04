@@ -9,7 +9,7 @@
 // makes it mandatory for admins.
 import { z } from "zod";
 
-import { Gender, UserRole } from "@/generated/prisma/enums";
+import { AdminAccess, Gender, UserRole } from "@/generated/prisma/enums";
 
 import { atLeastOneField, dateOnlyField, emailField, idField, NOTHING_TO_UPDATE, paginationQuery, phoneField } from "./common";
 
@@ -29,6 +29,8 @@ export const adminCreateUserSchema = z.object({
   email: emailField,
   phone: phoneField, // required, not .optional()
   role: z.enum(UserRole).default(UserRole.EMPLOYEE),
+  /** SUPER_ADMIN only: FULL (default) or VIEW. Ignored for other roles. */
+  adminAccess: z.enum(AdminAccess).optional(),
   orgId: idField.optional(), // ORG_ADMIN's own org is forced server-side
   joiningDate: dateOnlyField.optional(),
 });
@@ -49,7 +51,10 @@ export const listUsersQuery = paginationQuery.extend({
   q: z.string().trim().max(150).optional(), // name, email or phone
   orgId: z.string().regex(/^\d+$/).transform(BigInt).optional(),
   role: z.enum(UserRole).optional(),
+  adminAccess: z.enum(AdminAccess).optional(), // DealBerg staff with this access (implies role=SUPER_ADMIN)
   isActive: z.stringbool().optional(),
+  teamId: z.string().regex(/^\d+$/).transform(BigInt).optional(), // only people in this team
+  notInTeamId: z.string().regex(/^\d+$/).transform(BigInt).optional(), // only people NOT in this team
 });
 
 /** PATCH /api/me — a user editing their own profile (can't change role/org/email). */

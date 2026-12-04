@@ -1,116 +1,74 @@
-import { ArrowRight, BadgeCheck, Link2, ScanSearch, Timer } from "lucide-react";
 import Link from "next/link";
 
-import { Reveal } from "@/components/Reveal";
 import { LoginButton } from "@/components/auth/LoginButton";
 import { SessionSwitch } from "@/components/auth/SessionSwitch";
 
 const steps = [
-  { icon: Link2, title: "Paste the link", text: "Found it cheaper? Drop the product link." },
-  { icon: ScanSearch, title: "We check it", text: "Specs and delivery cost matched fairly." },
-  { icon: Timer, title: "Reply in < 2 hrs", text: "Admin-approved counter-offer, fast." },
+  ["Paste the link", "From any online store that sells the same product."],
+  ["We check it", "We match the specs and compare the full price, including delivery."],
+  ["Get an answer within 2 hours", "If we can do better, the new price is yours."],
 ];
+
+const primary = "inline-flex h-12 items-center rounded-lg bg-white px-6 text-lg font-semibold text-ink transition-colors hover:bg-surface-2 focus-visible:outline-white";
+const secondary = "inline-flex h-12 items-center rounded-lg border-2 border-white/60 px-6 text-lg font-semibold text-white transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-white";
 
 export function ChallengePromo() {
   return (
-    <section id="challenge" className="scroll-mt-32 px-5 md:px-10 xl:px-16 py-14 md:py-20">
-      <Reveal>
-        <div className="relative grid grid-cols-1 gap-12 overflow-hidden rounded-[32px] bg-ink px-6 py-12 text-white md:px-14 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-          <div className="bg-dot-grid-dark pointer-events-none absolute inset-0" aria-hidden />
-          <span className="absolute -right-32 -top-32 size-96 rounded-full bg-glow/30 blur-3xl" aria-hidden />
-          <span className="absolute -bottom-40 left-1/4 size-80 rounded-full bg-[#e11d48]/15 blur-3xl" aria-hidden />
-
-          <div className="relative min-w-0">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/75 backdrop-blur">
-              <span className="size-1.5 rounded-full bg-brand-gradient" /> Only on DealBerg Select
-            </span>
-            <h2 className="mt-6 font-heading text-4xl font-semibold leading-[1.04] tracking-[-0.035em] md:text-[56px]">
-              Found a lower price?{" "}
-              <span className="font-serif font-normal italic tracking-[-0.02em] text-white/70">Challenge it.</span>
-            </h2>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-white/60">
-              Anyone with a DealBerg account can challenge a price. We&apos;ll beat it or match it — confirmed in under 2 hours.
-              50+ products re-priced for customers this month.
-            </p>
-
-            <ol className="mt-10 grid gap-3 sm:grid-cols-3">
-              {steps.map(({ icon: Icon, title, text }, i) => (
-                <li key={title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur">
-                  <div className="flex items-center justify-between">
-                    <Icon className="size-4.5 text-white/80" />
-                    <span className="font-mono text-[11px] text-white/35">0{i + 1}</span>
-                  </div>
-                  <p className="mt-4 text-sm font-semibold">{title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-white/55">{text}</p>
-                </li>
-              ))}
-            </ol>
-
-            <div className="mt-10">
-              <SessionSwitch
-                guest={
-                  <div className="flex flex-wrap gap-3">
-                    <LoginButton className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-ink transition hover:bg-white/90">
-                      Create free account <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
-                    </LoginButton>
-                    <LoginButton className="inline-flex h-12 items-center rounded-full border border-white/20 px-6 text-sm font-medium text-white transition hover:border-white/50 hover:bg-white/5">Log in</LoginButton>
-                  </div>
-                }
-                member={
-                  <div className="flex flex-wrap gap-3">
-                    <a href="/shop" className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-ink transition hover:bg-white/90">
-                      Find a product to challenge <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
-                    </a>
-                    <Link href="/account#challenges" className="inline-flex h-12 items-center rounded-full border border-white/20 px-6 text-sm font-medium text-white transition hover:border-white/50 hover:bg-white/5">
-                      My price challenges
-                    </Link>
-                  </div>
-                }
-              />
-            </div>
+    <section id="challenge" className="my-8 scroll-mt-36 bg-ink text-white">
+      <div className="grid gap-10 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16 xl:px-16">
+        <div>
+          <h2 className="font-heading text-4xl font-extrabold leading-[1.05] [font-stretch:120%] md:text-6xl">Found it cheaper? Challenge the price.</h2>
+          <ol className="mt-8 space-y-4">
+            {steps.map(([title, text], i) => (
+              <li key={title} className="flex gap-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-base font-bold text-ink">{i + 1}</span>
+                <span>
+                  <span className="block text-lg font-bold leading-9">{title}</span>
+                  <span className="block text-base text-white/85">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <SessionSwitch
+              guest={<LoginButton className={primary}>Log in to challenge a price</LoginButton>}
+              member={
+                <>
+                  <Link href="/shop" className={primary}>
+                    Find a product
+                  </Link>
+                  <Link href="/account#challenges" className={secondary}>
+                    My price challenges
+                  </Link>
+                </>
+              }
+            />
           </div>
+        </div>
 
-          {/* Illustrative challenge card */}
-          <div className="relative mx-auto w-full min-w-0 max-w-md" aria-hidden>
-            <div className="absolute -inset-px rounded-[26px] bg-linear-to-b from-white/25 to-white/0" />
-            <div className="relative rounded-3xl bg-white p-6 text-ink shadow-[0_40px_80px_-24px_rgba(0,0,0,0.6)]">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-ink/45">Price challenge</p>
-                <span className="font-mono text-[11px] text-ink/40">PC-8F2K1A</span>
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-xs text-ink/65">
-                <Link2 className="size-4 shrink-0" />
-                <span className="min-w-0 truncate">https://www.marketplace.in/wireless-headphones-anc…</span>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-line p-3.5">
-                  <p className="text-[11px] text-ink/50">Competitor (landed)</p>
-                  <p className="mt-1 font-heading text-2xl font-semibold tracking-tight text-ink/35 line-through decoration-sale/70 decoration-2">
-                    ₹3,899
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-ink p-3.5 text-white">
-                  <p className="text-[11px] text-white/60">DealBerg Select</p>
-                  <p className="mt-1 font-heading text-2xl font-semibold tracking-tight">
-                    ₹3,349
-                  </p>
-                </div>
-              </div>
-              <ul className="mt-5 space-y-2.5">
-                {["Link read & product matched", "Delivery cost compared", "Pricing team approved"].map((s) => (
-                  <li key={s} className="flex items-center gap-2.5 text-xs font-medium text-ink/75">
-                    <BadgeCheck className="size-4 text-success" /> {s}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-5 flex items-center justify-between rounded-xl bg-surface px-4 py-3">
-                <span className="text-xs text-ink/55">Confirmed in</span>
-                <span className="font-heading text-sm font-semibold text-ink">1h 12m</span>
-              </div>
+        {/* An example, so it's hidden from screen readers: the steps already say it. */}
+        <div className="mx-auto w-full max-w-md" aria-hidden>
+          <p className="mb-3 text-base font-semibold">For example</p>
+          <div className="-rotate-2 rounded-2xl bg-[#27272a] p-6">
+            <p className="text-base text-white/85">Same headphones on another site</p>
+            <p className="price mt-1 text-5xl font-bold text-white/60 line-through decoration-sale decoration-4">₹3,899</p>
+          </div>
+          <div className="ticket relative -mt-3 ml-6 flex rotate-2 bg-white text-ink [--notch:70%] [--r:12px]">
+            <div className="w-[70%] p-6">
+              <p className="text-base text-ink/75">Your price after the challenge</p>
+              <p className="price mt-1 text-6xl font-extrabold">₹3,349</p>
+            </div>
+            <span className="ticket-tear w-0.5 text-ink/35" />
+            <div className="grid flex-1 place-items-center p-3 text-center">
+              <p className="price text-xl font-bold leading-tight text-success">
+                ₹550
+                <br />
+                less
+              </p>
             </div>
           </div>
         </div>
-      </Reveal>
+      </div>
     </section>
   );
 }

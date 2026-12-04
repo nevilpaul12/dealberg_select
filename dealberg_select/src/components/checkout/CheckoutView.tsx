@@ -10,17 +10,18 @@ import { fieldClass } from "@/components/ui/form-styles";
 import { LoginButton } from "@/components/auth/LoginButton";
 import { CheckoutSteps } from "@/components/cart/CartView";
 import { OrderSummary } from "@/components/cart/OrderSummary";
+import { CouponBox } from "@/components/checkout/CouponBox";
 import { AddressForm, type AddressErrors, validateAddress } from "@/components/checkout/AddressForm";
 import { type Address, deleteAddress, emptyAddress, formatAddress, saveAddress, useAddresses } from "@/lib/addresses";
-import { errorMessage } from "@/lib/api";
+import { api, type ApiCart, errorMessage } from "@/lib/api";
 import { useSession, useSessionStatus } from "@/lib/auth";
-import { useCart } from "@/lib/cart";
-import { type ProductSnapshot, summarize } from "@/lib/cart-summary";
+import { reloadCart, useCart } from "@/lib/cart";
+import { atFullPrice, fromServerCart, type ProductSnapshot, summarize, type Summary } from "@/lib/cart-summary";
 import { formatINR, formatPhone } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, placeOrder } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
-type BuyNow = { product: ProductSnapshot; qty: number };
+type BuyNow = { product: ProductSnapshot; qty: number; cashback: number };
 
 const QUICK_INSTRUCTIONS = [
   "Call before delivery",
@@ -32,7 +33,14 @@ const QUICK_INSTRUCTIONS = [
 
 const PAYMENT_ICONS: Record<PaymentMethod, typeof Wallet> = { upi: Smartphone, card: CreditCard, cod: Banknote };
 
-export function CheckoutView({ buyNow }: { buyNow?: BuyNow }) {
+/** The company's bring-your-own-device rule (null = turned off). */
+type Byod = { mode: "FULL" | "MAX_AMOUNT" | "PERCENT"; value: number | null };
+type Props = { buyNow?: BuyNow; walletBalance: number; byod: Byod | null };
+
+const byodText = (b: Byod) =>
+  b.mode === "FULL" ? "Your company pays back the full item price." : b.mode === "PERCENT" ? `Your company pays back ${b.value}% of the item price.` : `Your company pays back up to ${formatINR(b.value ?? 0)}.`;
+
+export function CheckoutView({ buyNow, walletBalance, byod }: Props) {
   const status = useSessionStatus();
   const session = useSession();
 
@@ -51,8 +59,8 @@ export function CheckoutView({ buyNow }: { buyNow?: BuyNow }) {
           <Lock className="size-6" />
         </span>
         <h1 className="mt-5 font-heading text-2xl font-bold text-ink">Log in to check out</h1>
-        <p className="mt-2 text-sm text-ink/60">Log in or create a free account to place your order.</p>
-        <LoginButton className="mt-6 inline-flex h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-deep">
+        <p className="mt-2 text-sm text-ink/70">Log in or create a free account to place your order.</p>
+        <LoginButton className="mt-6 inline-flex h-11 items-center rounded-lg bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-deep">
           Log in
         </LoginButton>
       </section>
@@ -60,17 +68,25 @@ export function CheckoutView({ buyNow }: { buyNow?: BuyNow }) {
   }
 
   // Remount per user so the form prefills from that account.
-  return <CheckoutForm key={session.email} buyNow={buyNow} session={session} />;
+  return <CheckoutForm key={session.email} buyNow={buyNow} walletBalance={walletBalance} byod={byod} session={session} />;
 }
 
 type SessionInfo = NonNullable<ReturnType<typeof useSession>>;
 
-function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionInfo }) {
+function CheckoutForm({ buyNow, walletBalance, byod, session }: Props & { session: SessionInfo }) {
   const router = useRouter();
   const cart = useCart();
   const saved = useAddresses();
   // "Buy now" is priced locally for display; the server re-prices everything when the order is placed.
-  const summary = buyNow ? summarize([buyNow]) : cart.summary;
+  const [useByod, setUseByod] = useState(false);
+  const [useWallet, setUseWallet] = useState(false);
+  // Priced by the server with the coupon applied. Cleared if an order is refused, so it's never stale.
+  const [coupon, setCoupon] = useState<{ code: string; name: string; max: number | null; summary: Summary; canCheckout: boolean } | null>(null);
+  const offered = buyNow ? { ...summarize([buyNow]), cashback: buyNow.cashback } : cart.summary;
+  // Bring your own device: full member price, no offers, wallet or cashback.
+  const summary = useByod ? atFullPrice(offered) : (coupon?.summary ?? offered);
+  const walletAmount = useWallet && !useByod ? Math.min(walletBalance, summary.total) : 0;
+  const toPay = summary.total - walletAmount;
 
   // null = "not chosen yet": default to the saved default address once addresses have loaded.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -87,7 +103,15 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
 
   const savedChoice = saved.find((a) => a.id === selected);
   const useNew = !savedChoice;
-  const blocked = !buyNow && !cart.canCheckout;
+  const blocked = coupon && !useByod ? !coupon.canCheckout : !buyNow && !cart.canCheckout;
+
+  const applyCoupon = async (code: string) => {
+    const priced = await api<ApiCart>("/api/coupons/preview", {
+      method: "POST",
+      body: { code, items: buyNow && [{ productId: buyNow.product.id, quantity: buyNow.qty }] },
+    });
+    setCoupon({ code, name: priced.coupon?.name ?? code, max: priced.coupon?.max ? Number(priced.coupon.max) : null, summary: fromServerCart(priced), canCheckout: priced.canCheckout });
+  };
 
   if (!buyNow && !cart.ready) {
     return (
@@ -101,8 +125,8 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <h1 className="font-heading text-2xl font-bold text-ink">Nothing to check out</h1>
-        <p className="mt-2 text-sm text-ink/60">Your cart is empty. Add products to place an order.</p>
-        <Link href="/shop" className="mt-6 inline-flex h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-white">
+        <p className="mt-2 text-sm text-ink/70">Your cart is empty. Add products to place an order.</p>
+        <Link href="/shop" className="mt-6 inline-flex h-11 items-center rounded-lg bg-brand px-6 text-sm font-semibold text-white">
           Browse products
         </Link>
       </div>
@@ -128,6 +152,10 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
       const order = await placeOrder({
         shippingAddressId: address.id,
         paymentMethod: payment,
+        expectedTotal: summary.total,
+        walletAmount,
+        byod: useByod,
+        couponCode: useByod ? undefined : coupon?.code,
         notes: [...quick, notes.trim()].filter(Boolean).join(". ") || undefined,
         buyNow: buyNow && { productId: buyNow.product.id, qty: buyNow.qty },
       });
@@ -137,6 +165,10 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
     } catch (err) {
       setPlacing(false);
       setSubmitError(errorMessage(err)); // e.g. "Some items in your cart need attention"
+      // A refusal can mean a price, offer, coupon, limit or balance changed: show the current ones.
+      setCoupon(null);
+      router.refresh();
+      if (!buyNow) void reloadCart();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
@@ -144,10 +176,10 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
   return (
     <form onSubmit={submit} noValidate className="px-5 md:px-10 xl:px-16 pb-28 pt-8 md:py-12 lg:pb-12">
       <CheckoutSteps current={2} />
-      <h1 className="mt-8 font-heading text-[28px] font-bold tracking-tight text-ink md:text-4xl">Checkout</h1>
-      <p className="mt-1 text-sm text-ink/60">
+      <h1 className="mt-8 font-heading text-4xl font-extrabold leading-tight text-ink [font-stretch:118%] md:text-5xl">Checkout</h1>
+      <p className="mt-1 text-sm text-ink/70">
         Signed in as <span className="font-semibold text-ink">{session.name}</span>
-        {buyNow && " · Buying this item now, your cart is unchanged"}
+        {buyNow && ". You are buying this item now, and your cart stays as it is."}
       </p>
 
       {(submitError || blocked) && (
@@ -187,12 +219,12 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
                         <Check className="size-3" />
                       </span>
                     )}
-                    <span className="inline-flex rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-ink/70 ring-1 ring-line">
+                    <span className="inline-flex rounded-full bg-white px-2 py-0.5 text-sm font-medium text-ink/70 ring-1 ring-line">
                       {a.label}
                     </span>
                     <span className="mt-2 block font-semibold text-ink">{a.contactName}</span>
                     <span className="mt-0.5 block text-ink/65">{formatAddress(a)}</span>
-                    <span className="mt-1 block text-xs text-ink/50">{formatPhone(a.phone)}</span>
+                    <span className="mt-1 block text-xs text-ink/70">{formatPhone(a.phone)}</span>
                   </button>
                 ))}
                 <button
@@ -202,7 +234,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
                   onClick={() => setSelected("new")}
                   className={cn(
                     "flex min-h-28 items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-semibold transition",
-                    useNew ? "border-brand bg-brand-soft/50 text-brand" : "border-line text-ink/60 hover:border-ink/25 hover:text-ink"
+                    useNew ? "border-brand bg-brand-soft/50 text-brand" : "border-line text-ink/70 hover:border-ink/25 hover:text-ink"
                   )}
                 >
                   <Plus className="size-4" /> Add a new address
@@ -250,12 +282,12 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
                       on ? "border-brand bg-brand-soft/50 ring-1 ring-brand" : "border-line hover:border-ink/25"
                     )}
                   >
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", on ? "bg-brand text-white" : "bg-surface text-ink/60")}>
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", on ? "bg-brand text-white" : "bg-surface text-ink/70")}>
                       <Icon className="size-4.5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink">{PAYMENT_METHODS[m].title}</span>
-                      <span className="block text-xs text-ink/55">{PAYMENT_METHODS[m].text}</span>
+                      <span className="block text-xs text-ink/70">{PAYMENT_METHODS[m].text}</span>
                     </span>
                     <span
                       className={cn(
@@ -274,7 +306,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
 
           {/* Delivery instructions */}
           <Section step={3} title="Delivery instructions" icon={Truck} optional>
-            <p className="text-sm text-ink/55">Tap any that apply, or add your own note for the delivery team.</p>
+            <p className="text-sm text-ink/70">Tap any that apply, or add your own note for the delivery team.</p>
             <div role="group" aria-label="Common delivery instructions" className="mt-4 flex flex-wrap gap-2">
               {QUICK_INSTRUCTIONS.map((q) => {
                 const on = quick.includes(q);
@@ -285,7 +317,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
                     aria-pressed={on}
                     onClick={() => setQuick((cur) => (on ? cur.filter((x) => x !== q) : [...cur, q]))}
                     className={cn(
-                      "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition",
+                      "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition",
                       on ? "border-brand bg-brand-soft text-brand" : "border-line text-ink/70 hover:border-ink/25"
                     )}
                   >
@@ -309,7 +341,7 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
         </div>
 
         {/* Summary */}
-        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <div className="space-y-4 lg:sticky lg:top-32 lg:self-start">
           <div className="rounded-2xl border border-line p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-heading text-base font-bold text-ink">Items ({summary.lines.length})</h2>
@@ -324,15 +356,15 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
               {summary.lines.map((l) => (
                 <li key={l.key} className="flex items-center gap-3">
                   {l.image ? (
-                    <Image src={l.image} alt="" width={48} height={48} loading="eager" className="size-12 shrink-0 rounded-lg bg-surface object-cover" />
+                    <Image src={l.image} alt="" width={48} height={48} loading="eager" className="size-12 shrink-0 rounded-lg bg-white object-contain" />
                   ) : (
                     <span className="size-12 shrink-0 rounded-lg bg-surface" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">{l.name}</p>
-                    <p className="text-xs text-ink/55">
+                    <p className="text-xs text-ink/70">
                       {l.qty} × {formatINR(l.unitPrice)}
-                      {l.issue && <span className="ml-1 font-medium text-sale">· {l.issue === "INSUFFICIENT_STOCK" ? "not enough stock" : "unavailable"}</span>}
+                      {l.issue && <span className="ml-1 font-medium text-sale">· {l.issue === "INSUFFICIENT_STOCK" ? "not enough stock" : l.issue === "LIMIT_EXCEEDED" ? "over your limit" : "unavailable"}</span>}
                     </p>
                   </div>
                   <p className="text-sm font-semibold text-ink">{formatINR(l.lineTotal)}</p>
@@ -341,9 +373,43 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
             </ul>
           </div>
 
+          {byod && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-5">
+              <input type="checkbox" checked={useByod} onChange={(e) => setUseByod(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+              <span>
+                <span className="block text-sm font-semibold text-ink">Bring your own device</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-ink/70">
+                  You pay the full member price now. {byodText(byod)} Your admin approves it after delivery.
+                </span>
+              </span>
+            </label>
+          )}
+          {!useByod && <CouponBox applied={coupon} saved={coupon ? offered.total - coupon.summary.total : 0} onApply={applyCoupon} onRemove={() => setCoupon(null)} />}
+          {walletBalance > 0 && !useByod && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-5">
+              <input type="checkbox" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+              <span>
+                <span className="block text-sm font-semibold text-ink">Use my wallet</span>
+                <span className="mt-0.5 block text-xs text-ink/70">You have {formatINR(walletBalance)}.</span>
+              </span>
+            </label>
+          )}
+
           <OrderSummary summary={summary} title="Payment summary">
-            <PlaceOrderButton placing={placing} disabled={blocked} total={summary.total} />
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-ink/50">
+            {walletAmount > 0 && (
+              <dl className="mb-4 space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-ink/70">From your wallet</dt>
+                  <dd className="font-medium text-success">− {formatINR(walletAmount)}</dd>
+                </div>
+                <div className="flex justify-between font-semibold text-ink">
+                  <dt>To pay</dt>
+                  <dd>{formatINR(toPay)}</dd>
+                </div>
+              </dl>
+            )}
+            <PlaceOrderButton placing={placing} disabled={blocked} total={toPay} />
+            <p className="mt-3 text-center text-xs leading-relaxed text-ink/70">
               By placing this order you agree to DealBerg&apos;s terms of sale. Prices and stock are confirmed when you place the order.
             </p>
           </OrderSummary>
@@ -354,11 +420,11 @@ function CheckoutForm({ buyNow, session }: { buyNow?: BuyNow; session: SessionIn
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="flex items-center gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] text-ink/55">Total</p>
+            <p className="text-xs text-ink/70">Total</p>
             <p className="font-heading text-lg font-bold text-ink">{formatINR(summary.total)}</p>
           </div>
           <div className="flex-1">
-            <PlaceOrderButton placing={placing} disabled={blocked} total={summary.total} compact />
+            <PlaceOrderButton placing={placing} disabled={blocked} total={toPay} compact />
           </div>
         </div>
       </div>
@@ -371,7 +437,7 @@ function PlaceOrderButton({ placing, disabled, total, compact }: { placing: bool
     <button
       type="submit"
       disabled={placing || disabled}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-wait disabled:opacity-70"
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-wait disabled:opacity-70"
     >
       {placing ? (
         <>
@@ -381,7 +447,7 @@ function PlaceOrderButton({ placing, disabled, total, compact }: { placing: bool
         "Place order"
       ) : (
         <>
-          <Lock className="size-4" /> Place order · {formatINR(total)}
+          <Lock className="size-4" /> Place order for {formatINR(total)}
         </>
       )}
     </button>
@@ -408,8 +474,8 @@ function Section({
         <h2 id={`step-${step}`} className="font-heading text-lg font-bold text-ink">
           {title}
         </h2>
-        {optional && <span className="text-sm text-ink/45">(optional)</span>}
-        {Icon && <Icon className="ml-auto size-4.5 text-ink/30" aria-hidden />}
+        {optional && <span className="text-sm text-ink/70">(optional)</span>}
+        {Icon && <Icon className="ml-auto size-4.5 text-ink/70" aria-hidden />}
       </div>
       {children}
     </section>

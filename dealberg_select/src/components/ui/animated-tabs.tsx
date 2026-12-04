@@ -61,7 +61,7 @@ export function AnimatedTabs<T extends string>({
             onClick={() => onChange(v)}
             className={cn(
               "relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
-              active ? "text-ink" : "text-ink/55 hover:text-ink"
+              active ? "text-ink" : "text-ink/70 hover:text-ink"
             )}
           >
             {active && (
@@ -76,8 +76,8 @@ export function AnimatedTabs<T extends string>({
             {count !== undefined && count > 0 && (
               <span
                 className={cn(
-                  "relative grid min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold leading-5",
-                  active ? "bg-ink text-white" : "bg-ink/8 text-ink/60"
+                  "relative grid min-w-5 place-items-center rounded-full px-1.5 text-xs font-semibold leading-5",
+                  active ? "bg-ink text-white" : "bg-ink/8 text-ink/70"
                 )}
               >
                 {count}

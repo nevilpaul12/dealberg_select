@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Geist, Instrument_Serif } from "next/font/google";
+import { Anek_Latin, Instrument_Serif } from "next/font/google";
 
 import { MotionProvider } from "@/components/MotionProvider";
 import { SplashScreen } from "@/components/SplashScreen";
 import { LoginModal } from "@/components/auth/LoginModal";
+import { SessionRefresh } from "@/components/auth/SessionRefresh";
 import { LoginRedirect } from "@/components/auth/LoginRedirect";
 import { Toaster } from "@/components/ui/Toaster";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
+import { MobileTabs } from "@/components/layout/MobileTabs";
 import { Navbar } from "@/components/layout/Navbar";
 import { SPLASH_KEY } from "@/lib/splash";
 import "./globals.css";
 
-const geist = Geist({
-  variable: "--font-geist",
+// One family (by Ek Type, Mumbai) with a width axis: wide headings, normal text, narrow prices.
+const anek = Anek_Latin({
+  variable: "--font-anek",
   subsets: ["latin"],
+  axes: ["wdth"],
 });
 
+// Only for the hero's "Or challenge it."
 const instrument = Instrument_Serif({
   variable: "--font-instrument",
   subsets: ["latin"],
@@ -26,7 +31,7 @@ const instrument = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "DealBerg Select — Better prices, every day",
+  title: "DealBerg Select: employee prices on genuine products",
   description:
     "Shop genuine electronics, fashion and lifestyle products from top brands. Found it cheaper? Challenge the price — answer in under 2 hours.",
 };
@@ -38,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${instrument.variable} h-full scroll-smooth antialiased`}
+      className={`${anek.variable} ${instrument.variable} h-full scroll-smooth antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -51,7 +56,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
+          <MobileTabs />
           <LoginModal />
+          <SessionRefresh />
           <Toaster />
           {/* useSearchParams needs a Suspense boundary so the rest of the page can still prerender. */}
           <Suspense fallback={null}>

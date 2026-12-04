@@ -4,9 +4,16 @@
 // Returns { products, total, page, size, brands } — `brands` are facet counts within the
 // current super-category / category / search, for the shop's brand filter.
 //
+// Prices are the viewer's own: signed-in people get their offers, guests get member prices.
+//
 // Data comes from the DealBerg products API (via the in-memory snapshot in src/server/catalog).
+import { getCurrentUser } from "@/server/auth/guards";
 import { queryProducts } from "@/server/catalog";
 import { ok, parseQuery, route } from "@/server/http";
+import { getOfferBook } from "@/server/services/offers";
 import { productQuerySchema, toCatalogQuery } from "@/server/validators/catalog";
 
-export const GET = route(async (req) => ok(await queryProducts(toCatalogQuery(parseQuery(req, productQuerySchema)))));
+export const GET = route(async (req) => {
+  const query = toCatalogQuery(parseQuery(req, productQuerySchema));
+  return ok(await queryProducts(query, await getOfferBook(await getCurrentUser())));
+});

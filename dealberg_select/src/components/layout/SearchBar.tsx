@@ -63,9 +63,9 @@ export function SearchBar({ className }: { className?: string }) {
           setOpen(false);
           router.push(`/shop?q=${encodeURIComponent(q)}`);
         }}
-        className="flex h-10 items-center gap-2 rounded-full border border-line bg-surface/80 pl-3.5 pr-1 transition focus-within:border-ink/30 focus-within:bg-white focus-within:ring-4 focus-within:ring-ink/5"
+        className="flex h-11 items-center gap-2 rounded-lg border-2 border-line bg-surface pl-3.5 pr-1 transition-colors focus-within:border-brand focus-within:bg-white"
       >
-        <Search className="size-4.5 shrink-0 text-ink/45" aria-hidden />
+        <Search className="size-4.5 shrink-0 text-ink/70" aria-hidden />
         <input
           type="search"
           value={query}
@@ -81,21 +81,21 @@ export function SearchBar({ className }: { className?: string }) {
           aria-autocomplete="list"
           aria-controls={listId}
           aria-expanded={showPanel}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink/45 [&::-webkit-search-cancel-button]:hidden"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:font-normal placeholder:text-ink/65 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
             aria-label="Clear search"
-            className="grid size-7 place-items-center rounded-full text-ink/60 hover:bg-surface-2"
+            className="grid size-7 place-items-center rounded-full text-ink/70 hover:bg-surface-2"
           >
             <X className="size-4" />
           </button>
         )}
         <button
           type="submit"
-          className="hidden h-8 rounded-full bg-ink px-3.5 text-xs font-medium text-white transition hover:bg-brand-deep sm:block"
+          className="hidden h-8 rounded-md bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-deep sm:block"
         >
           Search
         </button>
@@ -107,9 +107,9 @@ export function SearchBar({ className }: { className?: string }) {
           className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.18)]"
         >
           {searching ? (
-            <p className="px-4 py-5 text-sm text-ink/50">Searching…</p>
+            <p className="px-4 py-5 text-sm text-ink/70">Searching…</p>
           ) : results.length === 0 ? (
-            <p className="px-4 py-5 text-sm text-ink/60">
+            <p className="px-4 py-5 text-sm text-ink/70">
               No products match “{query}”. Try headphones, t-shirts or bottles.
             </p>
           ) : (
@@ -128,8 +128,8 @@ export function SearchBar({ className }: { className?: string }) {
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink">{p.name}</span>
-                      <span className="text-xs text-ink/55">
-                        {[p.brand?.name, p.category.name].filter(Boolean).join(" · ")}
+                      <span className="text-xs text-ink/70">
+                        {[p.brand?.name, p.category.name].filter(Boolean).join(", ")}
                       </span>
                     </span>
                     <span className="shrink-0 font-heading text-sm font-semibold text-ink">

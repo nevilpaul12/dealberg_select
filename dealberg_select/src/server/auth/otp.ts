@@ -42,7 +42,12 @@ export async function issueCode(email: string) {
   }
   if (recent.length >= MAX_CODES_PER_HOUR) throw tooManyRequests("Too many codes requested. Try again in an hour.");
 
-  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  // Local development only: a fixed, predictable code (DEV_OTP_CODE, default 123456) so you can
+  // sign in without reading the terminal. Never applies when NODE_ENV is "production" or "test".
+  const code =
+    process.env.NODE_ENV === "development"
+      ? (process.env.DEV_OTP_CODE || "123456")
+      : randomInt(0, 1_000_000).toString().padStart(6, "0");
 
   // A transaction: either both statements happen or neither does.
   await prisma.$transaction([
@@ -60,15 +65,21 @@ export async function consumeCode(email: string, code: string) {
     orderBy: { createdAt: "desc" },
   });
   if (!otp) throw badRequest("This code is no longer valid. Request a new one.");
-  if (otp.attempts >= MAX_ATTEMPTS) throw tooManyRequests("Too many wrong attempts. Request a new code.");
+
+  // Count the guess BEFORE comparing, in ONE statement that only matches while guesses remain.
+  // Checking first and counting after would let many simultaneous guesses all pass the check.
+  const guess = await prisma.otpCode.updateMany({
+    where: { id: otp.id, consumedAt: null, attempts: { lt: MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  });
+  if (guess.count !== 1) throw tooManyRequests("Too many wrong attempts. Request a new code.");
 
   // timingSafeEqual takes the same time whether the first or last character differs,
   // so an attacker can't guess the hash character by character by measuring response times.
   const expected = Buffer.from(otp.codeHash, "hex");
   const actual = Buffer.from(hashCode(email, code), "hex");
   if (!timingSafeEqual(expected, actual)) {
-    const { attempts } = await prisma.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-    const attemptsLeft = Math.max(0, MAX_ATTEMPTS - attempts);
+    const attemptsLeft = Math.max(0, MAX_ATTEMPTS - (otp.attempts + 1));
     throw badRequest(attemptsLeft ? "Incorrect code" : "Incorrect code. Request a new one.", { attemptsLeft });
   }
 

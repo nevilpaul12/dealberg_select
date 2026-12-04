@@ -4,9 +4,11 @@
 //          admins also: &userId=5&orgId=1
 //   POST — checkout: turns the cart into an order
 //          { shippingAddressId, paymentMethod?: "COD" | "UPI" | "CARD", notes?,
+//            walletAmount?: "2000.00", byod?: true, expectedTotal?: "46500.00",
 //            items?: [{ productId | sku, quantity }] }   ← "buy now": order these, cart untouched
 import { requireUser } from "@/server/auth/guards";
 import { created, ok, parseBody, parseQuery, route } from "@/server/http";
+import { sendEmailsAfterResponse } from "@/server/services/email";
 import { listOrders, placeOrder } from "@/server/services/order";
 import { listOrdersQuery, placeOrderSchema } from "@/server/validators/order";
 
@@ -19,5 +21,7 @@ export const GET = route(async (req) => {
 export const POST = route(async (req) => {
   const user = await requireUser();
   const input = await parseBody(req, placeOrderSchema);
-  return created(await placeOrder(user, input));
+  const order = await placeOrder(user, input);
+  sendEmailsAfterResponse();
+  return created(order);
 });

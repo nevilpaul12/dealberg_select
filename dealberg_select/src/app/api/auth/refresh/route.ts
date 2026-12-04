@@ -1,14 +1,4 @@
-// POST /api/auth/refresh — dual-token refresh is commented out while using dummy logins.
-import { getCurrentUser } from "@/server/auth/guards";
-import { ok, route, unauthorized } from "@/server/http";
-
-export const POST = route(async () => {
-  const user = await getCurrentUser();
-  if (!user) throw unauthorized("Session expired. Please log in again.");
-  return ok(user);
-});
-
-/*
+// POST /api/auth/refresh — swaps a valid refresh token for a new 15-minute access token.
 import { loadActiveUserById } from "@/server/auth/guards";
 import { clearSession, issueAccessCookie, readRefreshToken } from "@/server/auth/session";
 import { ok, route, unauthorized } from "@/server/http";
@@ -29,4 +19,3 @@ export const POST = route(async () => {
   await issueAccessCookie(user);
   return ok(user);
 });
-*/

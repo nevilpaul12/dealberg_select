@@ -32,7 +32,7 @@ export function QtyStepper({
   };
 
   return (
-    <div className={cn("flex h-10 w-fit items-center rounded-full border border-line", className)}>
+    <div className={cn("flex h-10 w-fit items-center rounded-lg border border-line", className)}>
       <button
         type="button"
         aria-label={`Decrease ${label}`}

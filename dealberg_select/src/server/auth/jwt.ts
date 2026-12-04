@@ -1,10 +1,4 @@
-// Dual-token JWT signing/verification is commented out for now in favor of dummy logins.
-// Uncomment the block below when re-enabling 15-minute access + 7-day refresh JWT auth.
-
-export const DUMMY_SESSION_COOKIE = "dbs_dummy_user";
-export const DUMMY_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
-
-/*
+// Signing and verifying login tokens: a 15-minute access token and a 7-day refresh token.
 import { jwtVerify, SignJWT } from "jose";
 
 export const ACCESS_COOKIE = "dbs_access";
@@ -50,4 +44,3 @@ async function verifyToken(token: string | undefined, expectedType: TokenKind): 
 export const verifyAccessToken = (token: string | undefined) => verifyToken(token, "access");
 
 export const verifyRefreshToken = (token: string | undefined) => verifyToken(token, "refresh");
-*/

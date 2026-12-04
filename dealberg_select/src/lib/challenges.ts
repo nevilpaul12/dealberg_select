@@ -1,53 +1,106 @@
 "use client";
 
-import { useMemo } from "react";
+// Price challenges — raised and read through the API (/api/challenges). DealBerg's pricing team answers.
 
-import { createLocalStore, newRef } from "@/lib/local-store";
+import { useEffect, useMemo } from "react";
 
-export const APPROVAL_WINDOW_MS = 2 * 60 * 60 * 1000;
+import { api, type ApiChallenge, apiRaw } from "@/lib/api";
+import { subscribeSession, useSession, useSessionStatus } from "@/lib/auth";
+import { createMemoryStore } from "@/lib/local-store";
+
+export type ChallengeStatus = "under-review" | "approved" | "expired" | "rejected" | "withdrawn";
 
 export type PriceChallenge = {
   id: string;
-  userEmail: string;
+  /** Shown to people: "PC-12". */
+  ref: string;
   productId: string;
-  /** Snapshot of the product when the challenge was raised (catalogue lives in the products API). */
-  productName?: string;
-  productImage?: string | null;
+  productName: string;
+  productImage: string | null;
   quantity: number;
-  /** Our unit price for that quantity when the challenge was raised. */
+  /** What the person would have paid per unit when the challenge was raised. */
   ourUnitPrice: number;
-  competitorUrl?: string;
-  competitorPrice?: number;
-  note?: string;
+  competitorUrl: string;
   submittedAt: number;
-  status: "under-review" | "withdrawn" | "approved";
-  /** Price per item agreed by the pricing team (approved challenges only). */
+  dueAt: number;
+  status: ChallengeStatus;
   approvedPrice?: number;
-  approvedAt?: number;
+  validUntil?: number;
+  answeredAt?: number;
+  rejectReason?: string;
 };
 
-const store = createLocalStore<PriceChallenge[]>("dealberg-select-challenges", []);
+const STATUS: Record<ApiChallenge["status"], ChallengeStatus> = { SUBMITTED: "under-review", APPROVED: "approved", REJECTED: "rejected", WITHDRAWN: "withdrawn" };
+const ms = (iso: string | null) => (iso ? new Date(iso).getTime() : undefined);
 
-export function submitChallenge(input: Omit<PriceChallenge, "id" | "submittedAt" | "status">): PriceChallenge {
-  const challenge: PriceChallenge = {
-    ...input,
-    id: newRef("PC"),
-    submittedAt: Date.now(),
-    status: "under-review",
-  };
-  store.update((all) => [challenge, ...all]);
+const fromApi = (c: ApiChallenge): PriceChallenge => ({
+  id: c.id,
+  ref: `PC-${c.id}`,
+  productId: c.productId,
+  productName: c.productName,
+  productImage: c.imageUrl,
+  quantity: c.quantity,
+  ourUnitPrice: Number(c.ourUnitPrice),
+  competitorUrl: c.competitorUrl,
+  submittedAt: ms(c.createdAt)!,
+  dueAt: ms(c.slaDueAt)!,
+  status: c.expired ? "expired" : STATUS[c.status],
+  approvedPrice: c.approvedPrice === null ? undefined : Number(c.approvedPrice),
+  validUntil: ms(c.offerValidUntil),
+  answeredAt: ms(c.respondedAt),
+  rejectReason: c.rejectReason ?? undefined,
+});
+
+const store = createMemoryStore<PriceChallenge[] | null>(null);
+const NONE: PriceChallenge[] = [];
+
+let loading: Promise<void> | null = null;
+function load() {
+  loading ??= apiRaw<ApiChallenge[]>("/api/challenges?limit=100")
+    .then(({ data }) => store.set(data.map(fromApi)))
+    .catch(() => {}) // the list just stays empty; submitting shows its own errors
+    .finally(() => (loading = null));
+  return loading;
+}
+
+if (typeof window !== "undefined") {
+  let lastUserId: string | null = null;
+  subscribeSession(({ session }) => {
+    if ((session?.id ?? null) !== lastUserId) store.set(null);
+    lastUserId = session?.id ?? null;
+  });
+}
+
+/** The signed-in user's challenges, newest first (empty while loading or signed out). */
+export function useChallenges(): PriceChallenge[] {
+  const status = useSessionStatus();
+  const canChallenge = useCanChallenge();
+  const list = store.useValue();
+  useEffect(() => {
+    // Always refetch: the pricing team may have answered. Never for DealBerg staff: for them the
+    // API returns everyone's challenges (the admin app's queue), which don't belong in a shopper's view.
+    if (status === "authenticated" && canChallenge) void load();
+  }, [status, canChallenge]);
+  return useMemo(() => (canChallenge ? (list ?? NONE) : NONE), [list, canChallenge]);
+}
+
+/**
+ * Whether this person can raise price challenges: everyone except DealBerg staff (SUPER_ADMIN),
+ * who answer them in the separate admin app. Guests see the feature and are asked to log in.
+ */
+export function useCanChallenge() {
+  return useSession()?.role !== "SUPER_ADMIN";
+}
+
+export async function submitChallenge(input: { productId: string; quantity: number; competitorUrl: string }): Promise<PriceChallenge> {
+  const challenge = fromApi(await api<ApiChallenge>("/api/challenges", { method: "POST", body: input }));
+  store.set([challenge, ...(store.get() ?? [])]);
   return challenge;
 }
 
-export const withdrawChallenge = (id: string) =>
-  store.update((all) => all.map((c) => (c.id === id ? { ...c, status: "withdrawn" } : c)));
-
-export function useChallenges(userEmail: string | undefined) {
-  const all = store.useValue();
-  return useMemo(() => {
-    if (!userEmail) return [];
-    return all.filter((c) => c.userEmail === userEmail).sort((a, b) => b.submittedAt - a.submittedAt);
-  }, [all, userEmail]);
+export async function withdrawChallenge(id: string) {
+  const updated = fromApi(await api<ApiChallenge>(`/api/challenges/${id}/withdraw`, { method: "POST" }));
+  store.set((store.get() ?? []).map((c) => (c.id === id ? updated : c)));
 }
 
 export const siteName = (url: string) => {

@@ -198,7 +198,7 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
           <h2 id="profile-title" className="font-heading text-lg font-semibold tracking-tight text-ink">
             Organisation profile
           </h2>
-          <p className="mt-1 text-sm text-ink/55">Shown to your employees across DealBerg Select.</p>
+          <p className="mt-1 text-sm text-ink/70">Shown to your employees across DealBerg Select.</p>
 
           <div className="mt-6 space-y-4">
             <div>
@@ -240,7 +240,7 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
 
             <div>
               <label htmlFor="org-email" className={labelClass}>
-                Contact email <span className="font-normal text-ink/40">(optional)</span>
+                Contact email <span className="font-normal text-ink/70">(optional)</span>
               </label>
               {input("email", { type: "email", maxLength: 150, placeholder: "hr@company.com" })}
               <FieldError id="org-email-error">{errors.email}</FieldError>
@@ -248,14 +248,14 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
 
             <div>
               <label htmlFor="org-logoUrl" className={labelClass}>
-                Logo link <span className="font-normal text-ink/40">(optional)</span>
+                Logo link <span className="font-normal text-ink/70">(optional)</span>
               </label>
               <div className="flex items-start gap-3">
                 <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface">
                   {logo && isLogoUrl(logo) && !logoBroken ? (
                     <Image src={logo} alt="" width={44} height={44} unoptimized className="size-full object-contain p-1" onError={() => setLogoBroken(true)} />
                   ) : (
-                    <span className="font-heading text-sm font-semibold text-ink/50">{(values.name.trim() || "?").charAt(0).toUpperCase()}</span>
+                    <span className="font-heading text-sm font-semibold text-ink/70">{(values.name.trim() || "?").charAt(0).toUpperCase()}</span>
                   )}
                 </span>
                 <div className="flex-1">
@@ -273,7 +273,7 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
           <h2 id="address-title" className="font-heading text-lg font-semibold tracking-tight text-ink">
             Office address
           </h2>
-          <p className="mt-1 text-sm text-ink/55">Your registered office, used on records and invoices.</p>
+          <p className="mt-1 text-sm text-ink/70">Your registered office, used on records and invoices.</p>
 
           <div className="mt-6 space-y-4">
             <div>
@@ -286,13 +286,13 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="org-line2" className={labelClass}>
-                  Address line 2 <span className="font-normal text-ink/40">(optional)</span>
+                  Address line 2 <span className="font-normal text-ink/70">(optional)</span>
                 </label>
                 {input("line2", { maxLength: 255, autoComplete: "address-line2" })}
               </div>
               <div>
                 <label htmlFor="org-landmark" className={labelClass}>
-                  Landmark <span className="font-normal text-ink/40">(optional)</span>
+                  Landmark <span className="font-normal text-ink/70">(optional)</span>
                 </label>
                 {input("landmark", { maxLength: 100 })}
               </div>
@@ -338,7 +338,7 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
                 setErrors({});
               }}
               disabled={saving}
-              className="h-11 rounded-full px-5 text-sm font-medium text-ink/60 transition hover:text-ink"
+              className="h-11 rounded-lg px-5 text-sm font-medium text-ink/70 transition hover:text-ink"
             >
               Discard changes
             </button>
@@ -346,7 +346,7 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
           <button
             type="submit"
             disabled={!dirty || saving || isRefreshing}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-6 text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-11 items-center justify-center rounded-lg bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? "Saving…" : "Save changes"}
           </button>
@@ -354,25 +354,25 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
       </form>
 
       {/* Verified details: read-only for org admins */}
-      <aside className="h-fit min-w-0 rounded-2xl border border-line bg-surface p-5 md:p-6 lg:sticky lg:top-24">
+      <aside className="h-fit min-w-0 rounded-2xl border border-line bg-surface p-5 md:p-6 lg:sticky lg:top-32">
         <h2 className="flex items-center gap-2 font-heading text-lg font-semibold tracking-tight text-ink">
           <BadgeCheck className="size-5" /> Verified by DealBerg
         </h2>
-        <p className="mt-1 text-sm text-ink/55">These were checked when your organisation was approved.</p>
+        <p className="mt-1 text-sm text-ink/70">These were checked when your organisation was approved.</p>
 
         <dl className="mt-5 space-y-4 text-sm">
           <div>
-            <dt className="text-ink/50">Status</dt>
+            <dt className="text-ink/70">Status</dt>
             <dd className="mt-1">
               <StatusBadge tone={STATUS[org.status].tone}>{STATUS[org.status].label}</StatusBadge>
             </dd>
           </div>
           <div>
-            <dt className="text-ink/50">GSTIN</dt>
-            <dd className="mt-1 font-mono text-ink">{org.gstin ?? <span className="font-sans text-ink/40">Not on file</span>}</dd>
+            <dt className="text-ink/70">GSTIN</dt>
+            <dd className="mt-1 font-mono text-ink">{org.gstin ?? <span className="font-sans text-ink/70">Not on file</span>}</dd>
           </div>
           <div>
-            <dt className="text-ink/50">Email domains</dt>
+            <dt className="text-ink/70">Email domains</dt>
             <dd className="mt-1.5 flex flex-wrap gap-1.5">
               {org.domains.map((d) => (
                 <span
@@ -384,11 +384,11 @@ export function OrgSettingsForm({ org }: { org: OrgSettings }) {
                 </span>
               ))}
             </dd>
-            <p className="mt-1.5 text-xs text-ink/45">Anyone with an email on these domains can join as an employee.</p>
+            <p className="mt-1.5 text-xs text-ink/70">Anyone with an email on these domains can join as an employee.</p>
           </div>
         </dl>
 
-        <div className="mt-5 flex gap-2.5 border-t border-line pt-4 text-xs leading-relaxed text-ink/55">
+        <div className="mt-5 flex gap-2.5 border-t border-line pt-4 text-xs leading-relaxed text-ink/70">
           <Lock className="mt-0.5 size-3.5 shrink-0" />
           <p>
             To change these, email{" "}
